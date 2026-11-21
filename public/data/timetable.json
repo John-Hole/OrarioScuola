@@ -1,12 +1,12 @@
 {
   "classe": "4 BINF",
-  "stato_orario": "Orario provvisorio",
-  "data_decorrenza": "dal 16 novembre 2026",
+  "stato_orario": "ORARIO IN VIGORE",
+  "data_decorrenza": "dal 23 Novembre 2026",
   "data_aggiornamento": "Index Education 2026",
   "classi_disponibili": null,
   "giorni": [
     {
-      "giorno": "lunedì",
+      "giorno": "Lunedì",
       "lezioni": [
         {
           "ora": 1,
@@ -14,8 +14,8 @@
           "fine": "08:54",
           "materia": "SISTEMI E RETI LAB.",
           "docenti": [
-            "MANCINO",
-            "RIGHI"
+            "MANCINO R.",
+            "RIGHI A."
           ],
           "aula": "B 010",
           "is_lab": true,
@@ -27,8 +27,8 @@
           "fine": "09:48",
           "materia": "SISTEMI E RETI LAB.",
           "docenti": [
-            "MANCINO",
-            "RIGHI"
+            "MANCINO R.",
+            "RIGHI A."
           ],
           "aula": "B 010",
           "is_lab": true,
@@ -40,8 +40,8 @@
           "fine": "10:48",
           "materia": "ITALIANO",
           "docenti": [
-            "LONZINI",
-            "TOMASSONI"
+            "LONZINI S.",
+            "TOMASSONI V."
           ],
           "aula": "B 055",
           "is_lab": false,
@@ -53,8 +53,8 @@
           "fine": "11:42",
           "materia": "ITALIANO",
           "docenti": [
-            "LONZINI",
-            "TOMASSONI"
+            "LONZINI S.",
+            "TOMASSONI V."
           ],
           "aula": "B 055",
           "is_lab": false,
@@ -66,8 +66,8 @@
           "fine": "12:42",
           "materia": "INFORMATICA LAB.",
           "docenti": [
-            "BATOCCHI",
-            "GIAPPICHINI"
+            "BATOCCHI M.",
+            "GIAPPICHINI A."
           ],
           "aula": "C 170",
           "is_lab": true,
@@ -79,8 +79,8 @@
           "fine": "13:36",
           "materia": "INGLESE",
           "docenti": [
-            "GUERCINI",
-            "LONZINI"
+            "GUERCINI C.",
+            "LONZINI S."
           ],
           "aula": "B 105",
           "is_lab": false,
@@ -89,19 +89,19 @@
       ]
     },
     {
-      "giorno": "martedì",
+      "giorno": "Martedì",
       "lezioni": [
         {
           "ora": 1,
           "inizio": "08:00",
           "fine": "08:54",
-          "materia": "RELIGIONE",
+          "materia": "AAIRC",
           "docenti": [
-            "VIOLA"
+            "BACCARELLI M."
           ],
-          "aula": "C 195",
+          "aula": "B 180",
           "is_lab": false,
-          "note": null
+          "note": "2°GQ+4BINF"
         },
         {
           "ora": 2,
@@ -109,7 +109,7 @@
           "fine": "09:48",
           "materia": "INFORMATICA",
           "docenti": [
-            "BATOCCHI"
+            "BATOCCHI M."
           ],
           "aula": "C 195",
           "is_lab": false,
@@ -121,8 +121,8 @@
           "fine": "10:48",
           "materia": "TPSIT LAB.",
           "docenti": [
-            "CIUCHETTI",
-            "CRISPOLTI"
+            "CIUCHETTI M.",
+            "CRISPOLTI M."
           ],
           "aula": "B 045",
           "is_lab": true,
@@ -134,8 +134,8 @@
           "fine": "11:42",
           "materia": "TPSIT LAB.",
           "docenti": [
-            "CIUCHETTI",
-            "CRISPOLTI"
+            "CIUCHETTI M.",
+            "CRISPOLTI M."
           ],
           "aula": "B 045",
           "is_lab": true,
@@ -147,7 +147,7 @@
           "fine": "12:42",
           "materia": "ITALIANO",
           "docenti": [
-            "TOMASSONI"
+            "TOMASSONI V."
           ],
           "aula": "B 040",
           "is_lab": false,
@@ -159,7 +159,7 @@
           "fine": "13:36",
           "materia": "MATEMATICA",
           "docenti": [
-            "POGGIONI"
+            "POGGIONI M."
           ],
           "aula": "C 195",
           "is_lab": false,
@@ -171,6 +171,7 @@
           "fine": "14:50",
           "materia": "TELECOMUNICAZIONI LAB.",
           "docenti": [
+            "DI GRAZIA N.",
             "GAGLIARDI M.",
             "PERICOLINI A."
           ],
@@ -184,6 +185,7 @@
           "fine": "15:40",
           "materia": "TELECOMUNICAZIONI LAB.",
           "docenti": [
+            "DI GRAZIA N.",
             "GAGLIARDI M.",
             "PERICOLINI A."
           ],
@@ -194,7 +196,7 @@
       ]
     },
     {
-      "giorno": "mercoledì",
+      "giorno": "Mercoledì",
       "lezioni": [
         {
           "ora": 1,
@@ -202,8 +204,8 @@
           "fine": "08:54",
           "materia": "ITALIANO",
           "docenti": [
-            "LONZINI",
-            "TOMASSONI"
+            "LONZINI S.",
+            "TOMASSONI V."
           ],
           "aula": "B 061",
           "is_lab": false,
@@ -215,8 +217,8 @@
           "fine": "09:48",
           "materia": "INGLESE",
           "docenti": [
-            "GUERCINI",
-            "LONZINI"
+            "GUERCINI C.",
+            "LONZINI S."
           ],
           "aula": "B 061",
           "is_lab": false,
@@ -228,7 +230,7 @@
           "fine": "10:48",
           "materia": "STORIA",
           "docenti": [
-            "CAVALLUCCI"
+            "CAVALLUCCI V."
           ],
           "aula": "B 061",
           "is_lab": false,
@@ -238,9 +240,9 @@
           "ora": 4,
           "inizio": "10:52",
           "fine": "11:42",
-          "materia": "TPSIT",
+          "materia": "TP SIT",
           "docenti": [
-            "CIUCHETTI"
+            "CIUCHETTI M."
           ],
           "aula": "B 140",
           "is_lab": false,
@@ -252,7 +254,7 @@
           "fine": "12:42",
           "materia": "SISTEMI e RETI",
           "docenti": [
-            "MANCINO"
+            "MANCINO R."
           ],
           "aula": "B 140",
           "is_lab": false,
@@ -264,7 +266,7 @@
           "fine": "13:36",
           "materia": "TELECOMUNICAZIONI",
           "docenti": [
-            "PERICOLINI"
+            "PERICOLINI A."
           ],
           "aula": "B 140",
           "is_lab": false,
@@ -273,7 +275,7 @@
       ]
     },
     {
-      "giorno": "giovedì",
+      "giorno": "Giovedì",
       "lezioni": [
         {
           "ora": 1,
@@ -281,9 +283,9 @@
           "fine": "08:54",
           "materia": "INFORMATICA LAB.",
           "docenti": [
-            "BATOCCHI",
-            "DI GRAZIA",
-            "GIAPPICHINI"
+            "BATOCCHI M.",
+            "DI GRAZIA N.",
+            "GIAPPICHINI A."
           ],
           "aula": "C 170",
           "is_lab": true,
@@ -295,9 +297,9 @@
           "fine": "09:48",
           "materia": "INFORMATICA LAB.",
           "docenti": [
-            "BATOCCHI",
-            "DI GRAZIA",
-            "GIAPPICHINI"
+            "BATOCCHI M.",
+            "DI GRAZIA N.",
+            "GIAPPICHINI A."
           ],
           "aula": "C 170",
           "is_lab": true,
@@ -309,7 +311,7 @@
           "fine": "10:48",
           "materia": "STORIA",
           "docenti": [
-            "CAVALLUCCI"
+            "CAVALLUCCI V."
           ],
           "aula": "B 115",
           "is_lab": false,
@@ -321,7 +323,7 @@
           "fine": "11:42",
           "materia": "MATEMATICA",
           "docenti": [
-            "POGGIONI"
+            "POGGIONI M."
           ],
           "aula": "C 230",
           "is_lab": false,
@@ -333,8 +335,8 @@
           "fine": "12:42",
           "materia": "INGLESE",
           "docenti": [
-            "GUERCINI",
-            "LONZINI"
+            "GUERCINI C.",
+            "LONZINI S."
           ],
           "aula": "B 020",
           "is_lab": false,
@@ -346,8 +348,8 @@
           "fine": "13:36",
           "materia": "SISTEMI e RETI",
           "docenti": [
-            "DI GRAZIA",
-            "MANCINO"
+            "DI GRAZIA N.",
+            "MANCINO R."
           ],
           "aula": "B 015",
           "is_lab": true,
@@ -356,7 +358,7 @@
       ]
     },
     {
-      "giorno": "venerdì",
+      "giorno": "Venerdì",
       "lezioni": [
         {
           "ora": 1,
@@ -440,14 +442,14 @@
   "verification": {
     "verified": true,
     "scan_mode": "double",
-    "consensus": 0.94,
+    "consensus": 0.19,
     "status": "RECONCILED",
     "pass1_model": "gemini-3.5-flash-lite",
     "pass2_model": "gemini-3.5-flash-lite",
     "total_slots_checked": 32,
-    "matched_slots": 30,
-    "discrepancies_resolved": 2,
-    "verified_at": "2026-11-14T14:34:05+01:00",
-    "hash": "ba7969ffc1a88fdc7f25bb1df5a9997c"
+    "matched_slots": 6,
+    "discrepancies_resolved": 26,
+    "verified_at": "2026-11-22T00:19:10+01:00",
+    "hash": "6833c9e3f76f5855ed6f7f5de92f8517"
   }
 }
