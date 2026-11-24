@@ -43,8 +43,51 @@ class TimetableRequestHandler(SimpleHTTPRequestHandler):
         parsed = urlparse(self.path)
         if parsed.path == "/api/sync" or parsed.path == "/api/sync/":
             self.handle_sync_request()
+        elif parsed.path == "/api/widget" or parsed.path == "/api/widget/":
+            self.handle_widget_request()
         else:
             super().do_GET()
+
+    def handle_widget_request(self):
+        try:
+            sys.path.insert(0, str(SCRIPTS_DIR))
+            from sync_timetable import compute_widget_payload, get_rome_now
+
+            timetable_file = PUBLIC_DIR / "data" / "timetable.json"
+            if not timetable_file.exists():
+                err_payload = {
+                    "status": "NO_DATA",
+                    "badge": "OFFLINE",
+                    "title": "Orario non trovato",
+                    "subtitle": "Esegui prima una sincronizzazione",
+                    "room": "",
+                    "time_left": "",
+                    "updated_at": get_rome_now().strftime("%H:%M")
+                }
+                self.send_response(404)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.end_headers()
+                self.wfile.write(json.dumps(err_payload, ensure_ascii=False).encode("utf-8"))
+                return
+
+            with open(timetable_file, "r", encoding="utf-8") as f:
+                timetable_data = json.load(f)
+
+            widget_payload = compute_widget_payload(timetable_data, get_rome_now())
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Cache-Control", "public, max-age=30, s-maxage=30, stale-while-revalidate=60")
+            self.end_headers()
+            self.wfile.write(json.dumps(widget_payload, ensure_ascii=False).encode("utf-8"))
+        except Exception as e:
+            err_payload = {"error": str(e)}
+            self.send_response(500)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.end_headers()
+            self.wfile.write(json.dumps(err_payload, ensure_ascii=False).encode("utf-8"))
 
     def handle_sync_request(self):
         content_length = int(self.headers.get("Content-Length", 0))
@@ -284,6 +327,7 @@ def run_server(port: int = 8080):
     print("=" * 60)
     print(f"[SERVER] OrarioScuola Server attivo su: http://localhost:{port}")
     print(f"[SERVER] Endpoint Sincronizzazione Live: http://localhost:{port}/api/sync")
+    print(f"[SERVER] Endpoint Widget Live: http://localhost:{port}/api/widget")
     print(f"[SERVER] Cartella servita: {PUBLIC_DIR}")
     print("=" * 60)
     try:

@@ -17,7 +17,40 @@ export const config = {
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
-import { cleanRoom } from '../public/js/subject_normalizer.js';
+import { cleanRoom, canonicalizeDayName } from '../public/js/subject_normalizer.js';
+
+const TRANSIENT_HTTP_STATUS = new Set([408, 425, 429, 500, 502, 503, 504]);
+
+async function fetchWithRetry(url, options = {}, { maxAttempts = 3, timeoutMs = 9000, backoffMs = 200, deadlineMs = Infinity } = {}) {
+  let lastError = null;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const remainingMs = deadlineMs - Date.now();
+    if (remainingMs <= 500) {
+      throw lastError || new Error('Tempo massimo esaurito prima del nuovo tentativo');
+    }
+    const effectiveTimeout = Math.max(500, Math.min(timeoutMs, remainingMs));
+    try {
+      const response = await fetch(url, {
+        ...options,
+        signal: AbortSignal.timeout(effectiveTimeout)
+      });
+      if (response.ok || !TRANSIENT_HTTP_STATUS.has(response.status) || attempt === maxAttempts) {
+        return response;
+      }
+      lastError = new Error(`HTTP ${response.status}`);
+    } catch (err) {
+      lastError = err;
+      if (attempt === maxAttempts) {
+        throw err;
+      }
+    }
+    const waitMs = Math.min(backoffMs * attempt, Math.max(0, deadlineMs - Date.now() - 500));
+    if (waitMs > 0) {
+      await new Promise(resolve => setTimeout(resolve, waitMs));
+    }
+  }
+  throw lastError || new Error('Richiesta HTTP fallita');
+}
 
 const CLASS_SPAGGIARI_MAP = {
   '4 BINF': 'https://cspace.spaggiari.eu/pub/PGIT0005/orario/classi/edc0000119p00001s3fffffffffffffff_4_binf_ac.png'
@@ -55,6 +88,9 @@ function normalizeTimetableMultiHourSlots(timetable) {
 
   const recessRegex = /ricreazion|intervallo|pausa\s*pranzo/i;
   timetable.giorni.forEach(day => {
+    if (day && day.giorno !== undefined) {
+      day.giorno = canonicalizeDayName(day.giorno);
+    }
     if (Array.isArray(day.lezioni)) {
       day.lezioni = day.lezioni.filter(l => !recessRegex.test(l.materia || ''));
       day.lezioni.sort((a, b) => (timeToMinutes(a.inizio) || 0) - (timeToMinutes(b.inizio) || 0));
@@ -68,6 +104,76 @@ function normalizeTimetableMultiHourSlots(timetable) {
         }
       });
     }
+  });
+
+  const knownHours = new Map();
+  timetable.giorni.forEach(day => {
+    (day.lezioni || []).forEach(l => {
+      const ora = l.ora;
+      const start = l.inizio;
+      const end = l.fine;
+      if (ora && start && end) {
+        const sMin = timeToMinutes(start);
+        const eMin = timeToMinutes(end);
+        const dur = eMin - sMin;
+        if (dur >= 30 && dur <= 65 && !knownHours.has(ora)) {
+          knownHours.set(ora, { ora, start, end, startMin: sMin, endMin: eMin });
+        }
+      }
+    });
+  });
+
+  DEFAULT_SCHOOL_HOURS.forEach(std => {
+    if (!knownHours.has(std.ora)) knownHours.set(std.ora, { ...std });
+  });
+
+  const sortedSlots = Array.from(knownHours.values()).sort((a, b) => a.ora - b.ora);
+
+  timetable.giorni.forEach(day => {
+    const originalLessons = day.lezioni || [];
+    const newLessons = [];
+    const occupiedHours = new Set();
+
+    originalLessons.forEach(l => {
+      const sMin = timeToMinutes(l.inizio);
+      const eMin = timeToMinutes(l.fine);
+      const dur = eMin - sMin;
+
+      if (dur > 65) {
+        const matched = [];
+        sortedSlots.forEach(slot => {
+          const overlapStart = Math.max(sMin, slot.startMin);
+          const overlapEnd = Math.min(eMin, slot.endMin);
+          const overlap = overlapEnd - overlapStart;
+          if (overlap >= 25) matched.push(slot);
+        });
+
+        if (matched.length > 1) {
+          matched.forEach(slot => {
+            if (!occupiedHours.has(slot.ora)) {
+              newLessons.push({
+                ...l,
+                ora: slot.ora,
+                inizio: slot.start,
+                fine: slot.end
+              });
+              occupiedHours.add(slot.ora);
+            }
+          });
+          return;
+        }
+      }
+
+      if (l.ora && !occupiedHours.has(l.ora)) {
+        newLessons.push({ ...l });
+        occupiedHours.add(l.ora);
+      } else if (!l.ora) {
+        newLessons.push({ ...l });
+      }
+    });
+
+    newLessons.sort((a, b) => (a.ora || 0) - (b.ora || 0));
+    day.lezioni = newLessons;
   });
 
   timetable.giorni.forEach(day => {
@@ -123,7 +229,7 @@ Analizza attentamente l'immagine ed estrai la struttura oraria completa.
 
 REGOLE CRUCIALI:
 1. Rileva gli ORARI ESATTI di inizio e fine per ciascuna ora (08:00-08:54, 08:58-09:48, 09:58-10:48, 10:52-11:42, 11:52-12:42, 12:46-13:36, 14:00-14:50, 14:50-15:40).
-2. Rileva tutti i giorni della settimana presenti (Lunedì, Martedì, Mercoledì, Giovedì, Venerdì).
+2. Rileva tutti i giorni della settimana presenti in forma canonica italiana con iniziale maiuscola e accento ("Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì").
 3. CELLE UNITE VERTICALMENTE / ORE DOPPIE:
    Se una materia occupa due o più ore consecutive (es. laboratorio 09:58-11:42 o pomeridiano 14:00-15:40):
    DEVI GENERARE UNA VOCE SEPARATA PER CIASCUNA ORA DI LEZIONE con stessa materia, aula e docenti.
@@ -174,14 +280,7 @@ export default async function handler(req, res) {
     if (fs.existsSync(timetablePath)) {
       try {
         const raw = fs.readFileSync(timetablePath, 'utf-8');
-        const parsedLocal = JSON.parse(raw);
-        if (parsedLocal && Array.isArray(parsedLocal.giorni)) {
-          parsedLocal.giorni.forEach(day => {
-            (day.lezioni || []).forEach(l => {
-              if (l.aula) l.aula = cleanRoom(l.aula);
-            });
-          });
-        }
+        const parsedLocal = normalizeTimetableMultiHourSlots(JSON.parse(raw));
         const localClass = (parsedLocal?.classe || '').trim().toLowerCase();
         if (hasLessons(parsedLocal) && (!localClass || localClass === className.toLowerCase())) {
           localTimetable = parsedLocal;
@@ -214,20 +313,24 @@ export default async function handler(req, res) {
     }
 
     const apiKey = process.env.GEMINI_API_KEY;
+    const deadlineMs = Date.now() + 50000;
 
-    // 1. Scarica l'immagine live da Spaggiari con cache-buster esplicito
+    // 1. Scarica l'immagine live da Spaggiari con cache-buster esplicito e retry su errori transitori
     let buffer;
     try {
       const freshUrl = spaggiariUrl + (spaggiariUrl.includes('?') ? '&' : '?') + '_t=' + Date.now();
-      const imgRes = await fetch(freshUrl, {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
-          'Cache-Control': 'no-cache, no-store, must-revalidate',
-          'Pragma': 'no-cache'
+      const imgRes = await fetchWithRetry(
+        freshUrl,
+        {
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+            'Cache-Control': 'no-cache, no-store, must-revalidate',
+            'Pragma': 'no-cache'
+          },
+          cache: 'no-store'
         },
-        cache: 'no-store',
-        signal: AbortSignal.timeout(15000)
-      });
+        { maxAttempts: 3, timeoutMs: 9000, backoffMs: 200, deadlineMs }
+      );
 
       if (!imgRes.ok) {
         return res.status(502).json({
@@ -322,8 +425,11 @@ export default async function handler(req, res) {
     let lastModelError = null;
 
     for (const model of modelsToTry) {
+      if (deadlineMs - Date.now() <= 1500) break;
       // Fino a 2 tentativi per modello in caso di piccolo glitch di rete
       for (let attempt = 1; attempt <= 2; attempt++) {
+        const remainingMs = deadlineMs - Date.now();
+        if (remainingMs <= 1000) break;
         try {
           const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
           const geminiRes = await fetch(geminiUrl, {
@@ -333,7 +439,7 @@ export default async function handler(req, res) {
               'x-goog-api-key': apiKey
             },
             body: JSON.stringify(requestBody),
-            signal: AbortSignal.timeout(35000)
+            signal: AbortSignal.timeout(Math.min(20000, remainingMs))
           });
 
           if (geminiRes.ok) {
@@ -362,6 +468,9 @@ export default async function handler(req, res) {
           console.warn(`[SYNC] Modello ${model} fallito (tentativo ${attempt}):`, e.message);
         }
         if (extractedData) break;
+        if (attempt < 2 && deadlineMs - Date.now() > 1500) {
+          await new Promise(resolve => setTimeout(resolve, 250));
+        }
       }
       if (extractedData) break;
     }

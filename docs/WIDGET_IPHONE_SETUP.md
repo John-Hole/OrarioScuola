@@ -7,7 +7,7 @@ Mentre su Android (Galaxy S24) si usa KWGT, su iOS sono disponibili due soluzion
 1. **Metodo 1 (Consigliatissimo & 100% Gratuito): Scriptable**  
    Permette di creare widget nativi eleganti con codice JavaScript. Ha un enorme vantaggio: memorizza l'orario in locale e **continua a calcolare l'ora, l'aula e il countdown anche se a scuola non c'è campo o connessione cellulare**.
 2. **Metodo 2: Widgy Widgets**  
-   È l'equivalente diretto di KWGT per iOS: interfaccia grafica visuale drag-and-drop che legge direttamente i campi di `widget_data.json`.
+   È l'equivalente diretto di KWGT per iOS: interfaccia grafica visuale drag-and-drop che legge direttamente i campi di `/api/widget` (con fallback statico `widget_data.json`).
 3. **Metodo 3: Icona App PWA (Safari)**  
    Per avere l'app a schermo intero senza barre del browser.
 
@@ -41,6 +41,7 @@ Scarica gratuitamente **Scriptable** dall'App Store:
 // ⚙️ CONFIGURAZIONE: Inserisci l'URL del tuo sito (es. Vercel)
 const BASE_URL = "https://tuo-dominio.vercel.app"; 
 const TIMETABLE_URL = `${BASE_URL}/data/timetable.json`;
+const API_WIDGET_URL = `${BASE_URL}/api/widget`;
 const WIDGET_DATA_URL = `${BASE_URL}/data/widget_data.json`;
 
 // Nome file per la cache offline
@@ -48,6 +49,17 @@ const CACHE_FILE = "timetable_cache.json";
 
 // Giorni in italiano
 const IT_DAYS = ["Domenica", "Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato"];
+
+function normalizeDayKey(name) {
+  if (!name) return "";
+  return String(name).normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+}
+
+function findDayByName(giorni, targetName) {
+  if (!Array.isArray(giorni)) return null;
+  const targetKey = normalizeDayKey(targetName);
+  return giorni.find(d => normalizeDayKey(d && d.giorno) === targetKey) || null;
+}
 
 function timeToMinutes(str) {
   if (!str) return 0;
@@ -72,9 +84,16 @@ async function loadTimetable() {
     }
   }
 
-  // Fallback su widget_data.json sintetico
+  // Fallback su endpoint live /api/widget e poi su widget_data.json sintetico
+  try {
+    const req = new Request(API_WIDGET_URL);
+    req.timeoutInterval = 5;
+    return await req.loadJSON();
+  } catch (_apiErr) {}
+
   try {
     const req = new Request(WIDGET_DATA_URL);
+    req.timeoutInterval = 5;
     return await req.loadJSON();
   } catch (e) {
     return null;
@@ -83,6 +102,25 @@ async function loadTimetable() {
 
 // Calcola lo stato esatto in tempo reale
 function computeState(timetable, date = new Date()) {
+  if (timetable && !timetable.giorni && (timetable.status || timetable.badge)) {
+    const colorMap = {
+      IN_CLASS: "#30D158",
+      BREAK: "#FF9F0A",
+      BEFORE_SCHOOL: "#007AFF",
+      FINISHED: "#FF9500",
+      WEEKEND: "#5856D6",
+      NO_LESSONS: "#34C759"
+    };
+    return {
+      badge: timetable.badge || "LIVE",
+      title: timetable.title || "Orario",
+      subtitle: timetable.subtitle || "",
+      room: timetable.room || "",
+      timeLeft: timetable.time_left || "",
+      accentColor: timetable.subject_color || colorMap[timetable.status] || "#0A84FF"
+    };
+  }
+
   if (!timetable || !timetable.giorni) {
     return {
       badge: "OFFLINE",
@@ -97,10 +135,10 @@ function computeState(timetable, date = new Date()) {
   const dayIdx = date.getDay();
   const currentMinutes = date.getHours() * 60 + date.getMinutes();
   const currentDayName = IT_DAYS[dayIdx];
-  const dayData = timetable.giorni.find(d => d.giorno === currentDayName);
+  const dayData = findDayByName(timetable.giorni, currentDayName);
 
   function getFirstOf(dayName) {
-    const d = timetable.giorni.find(x => x.giorno === dayName);
+    const d = findDayByName(timetable.giorni, dayName);
     return d && d.lezioni && d.lezioni.length > 0 ? d.lezioni[0] : null;
   }
 
@@ -330,7 +368,7 @@ Se preferisci un'interfaccia visiva simile a quella di KWGT su Samsung:
 2. Apri Widgy e tocca **Create &rarr; Create New Widget** (scegli dimensione Media o Piccola).
 3. Aggiungi un elemento di tipo **Text (Testo)**.
 4. Nella scheda **Data**, scorri fino a **JSON Endpoint**:
-   - Inserisci l'URL: `https://tuo-dominio.vercel.app/data/widget_data.json`
+   - Inserisci l'URL live: `https://tuo-dominio.vercel.app/api/widget` *(oppure `/data/widget_data.json` come fallback statico)*
    - Nel selettore dei campi, scegli:
      - Per il titolo: `title`
      - Per l'aula: `room`

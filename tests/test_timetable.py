@@ -11,7 +11,18 @@ from pathlib import Path
 # Aggiungi scripts al sys.path
 sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
 
-from sync_timetable import get_sample_mock_data, compute_widget_payload, TimetableSchema, normalize_timetable_multihour_slots
+from sync_timetable import (
+    get_sample_mock_data,
+    compute_widget_payload,
+    TimetableSchema,
+    normalize_timetable_multihour_slots,
+    canonicalize_italian_day,
+    reconcile_timetables,
+    download_image_with_status,
+    extract_with_fallback,
+    extract_timetable_with_gemini,
+    get_existing_real_timetable,
+)
 
 class TestTimetableEngine(unittest.TestCase):
     def setUp(self):
@@ -327,6 +338,188 @@ class TestTimetableEngine(unittest.TestCase):
 
             self.assertEqual(json.loads(widget_json.read_text(encoding="utf-8")), {"status": "EXISTING_WIDGET"})
             self.assertEqual((tmp_path / "empty_ci_cache" / "hash_4_BINF.txt").read_text(encoding="utf-8").strip(), img_hash)
+
+    def test_canonicalize_italian_day_and_widget_lookup(self):
+        """Giorni minuscoli o senza accento devono essere canonicalizzati e risolti correttamente"""
+        self.assertEqual(canonicalize_italian_day("lunedi"), "Lunedì")
+        self.assertEqual(canonicalize_italian_day("MARTEDÌ"), "Martedì")
+        self.assertEqual(canonicalize_italian_day("mercoledi"), "Mercoledì")
+        self.assertEqual(canonicalize_italian_day("gio"), "Giovedì")
+        self.assertEqual(canonicalize_italian_day("venerdì"), "Venerdì")
+        self.assertEqual(canonicalize_italian_day("sabato"), "Sabato")
+        self.assertEqual(canonicalize_italian_day("Dom"), "Domenica")
+
+        raw_lowercase = {
+            "classe": "4 BINF",
+            "giorni": [
+                {
+                    "giorno": "lunedi",
+                    "lezioni": [
+                        {"ora": 1, "inizio": "08:00", "fine": "08:54", "materia": "SISTEMI E RETI LAB.", "aula": "B 010"}
+                    ],
+                },
+                {
+                    "giorno": "martedi",
+                    "lezioni": [
+                        {"ora": 1, "inizio": "08:00", "fine": "08:54", "materia": "ITALIANO", "aula": "B 055"}
+                    ],
+                },
+            ],
+        }
+        res_in_class = compute_widget_payload(raw_lowercase, datetime(2026, 9, 14, 8, 20))
+        self.assertEqual(res_in_class["status"], "IN_CLASS")
+        self.assertIn("SISTEMI E RETI", res_in_class["title"])
+
+        res_finished = compute_widget_payload(raw_lowercase, datetime(2026, 9, 14, 12, 15))
+        self.assertEqual(res_finished["status"], "FINISHED")
+        self.assertIn("ITALIANO", res_finished["subtitle"])
+
+        normalized = normalize_timetable_multihour_slots(raw_lowercase)
+        self.assertEqual([g["giorno"] for g in normalized["giorni"]], ["Lunedì", "Martedì"])
+
+    def test_reconcile_normalized_multihour_and_ora_alignment(self):
+        """Dopo normalize, un blocco da 2h in pass2 e due slot da 1h in pass1 devono riconciliarsi al 100% e allinearsi per ora"""
+        pass1 = {
+            "classe": "4 CINF",
+            "giorni": [
+                {
+                    "giorno": "mercoledi",
+                    "lezioni": [
+                        {"ora": 1, "inizio": "08:00", "fine": "08:54", "materia": "ITALIANO", "docenti": [], "aula": "C 140", "is_lab": False},
+                        {"ora": 2, "inizio": "08:58", "fine": "09:48", "materia": "STORIA", "docenti": [], "aula": "C 140", "is_lab": False},
+                        {"ora": 3, "inizio": "09:58", "fine": "10:48", "materia": "TPSIT LAB.", "docenti": [], "aula": "B 045", "is_lab": True},
+                        {"ora": 4, "inizio": "10:52", "fine": "11:42", "materia": "TPSIT LAB.", "docenti": [], "aula": "B 045", "is_lab": True},
+                    ],
+                }
+            ],
+        }
+        pass2 = {
+            "classe": "",
+            "giorni": [
+                {
+                    "giorno": "Mercoledì",
+                    "lezioni": [
+                        {"ora": 1, "inizio": "08:00", "fine": "08:54", "materia": "ITALIANO", "docenti": [], "aula": "C 140", "is_lab": False},
+                        # pass2 salta ora 2 e lascia 3+4 unificate in un unico blocco >65 min
+                        {"ora": 3, "inizio": "09:58", "fine": "11:42", "materia": "TPSIT LAB.", "docenti": [], "aula": "B 045", "is_lab": True},
+                    ],
+                }
+            ],
+        }
+        norm1 = normalize_timetable_multihour_slots(pass1)
+        norm2 = normalize_timetable_multihour_slots(pass2)
+        reconciled = reconcile_timetables(norm1, norm2, "gemini-3.8-flash", "gemini-3.8-flash")
+        self.assertEqual(reconciled["giorni"][0]["giorno"], "Mercoledì")
+        by_ora = {l["ora"]: l for l in reconciled["giorni"][0]["lezioni"]}
+        self.assertEqual(set(by_ora.keys()), {1, 2, 3, 4})
+        self.assertEqual(by_ora[3]["materia"], "TPSIT LAB.")
+        self.assertEqual(by_ora[4]["materia"], "TPSIT LAB.")
+
+    def test_download_image_retries_transient_502(self):
+        """Errori HTTP transienti 5xx durante il download Spaggiari vengono ritentati prima di fallire"""
+        from unittest.mock import MagicMock, patch
+        import tempfile
+
+        resp_502 = MagicMock(status_code=502, headers={})
+        resp_200 = MagicMock(status_code=200, headers={})
+        resp_200.iter_content.return_value = [b"valid-png-data"]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "out.png"
+            with patch("sync_timetable.requests.get", side_effect=[resp_502, resp_200]) as mock_get, patch("sync_timetable._time_mod.sleep"):
+                status = download_image_with_status("https://example.com/test.png", str(dest))
+            self.assertEqual(status, "updated")
+            self.assertEqual(mock_get.call_count, 2)
+            self.assertEqual(dest.read_bytes(), b"valid-png-data")
+
+    def test_extract_with_fallback_retries_503_and_uses_extra_model(self):
+        """Su errori 503 UNAVAILABLE persistenti, ritenta 3 volte per modello e scala ai fallback aggiuntivi"""
+        from unittest.mock import patch
+
+        err_503 = RuntimeError(
+            "503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand.'}}"
+        )
+        expected_payload = {"classe": "4 BINF", "giorni": []}
+        attempted_models = []
+
+        def fake_call(client, image_bytes, mime_type, prompt, model_name):
+            attempted_models.append(model_name)
+            if model_name in ("gemini-3.5-flash-lite", "gemini-3.8-flash"):
+                raise err_503
+            if model_name == "gemini-3.6-flash":
+                return expected_payload
+            raise AssertionError(f"Modello inatteso: {model_name}")
+
+        with patch("google.genai.Client") as mock_client_cls, patch(
+            "sync_timetable.call_gemini_vision_single", side_effect=fake_call
+        ) as mock_call, patch("sync_timetable._time_mod.sleep") as mock_sleep:
+            data, model_used = extract_with_fallback(
+                b"fake-png",
+                "image/png",
+                "prompt",
+                "gemini-3.5-flash-lite",
+                "gemini-3.8-flash",
+                "fake-api-key",
+            )
+
+        self.assertTrue(mock_client_cls.called)
+        self.assertEqual(model_used, "gemini-3.6-flash")
+        self.assertEqual(data, expected_payload)
+        self.assertEqual(
+            attempted_models,
+            [
+                "gemini-3.5-flash-lite",
+                "gemini-3.5-flash-lite",
+                "gemini-3.5-flash-lite",
+                "gemini-3.8-flash",
+                "gemini-3.8-flash",
+                "gemini-3.8-flash",
+                "gemini-3.6-flash",
+            ],
+        )
+        self.assertEqual(mock_call.call_count, 7)
+        self.assertEqual(mock_sleep.call_count, 4)
+
+    def test_double_scan_degrades_gracefully_when_pass2_hits_503(self):
+        """In double scan, se Pass 1 riesce e Pass 2 fallisce con 503, usa Pass 1 marcandolo SINGLE_PASS_DEGRADED"""
+        from unittest.mock import patch
+        import json
+        import tempfile
+
+        pass1_payload = get_sample_mock_data("4 BINF")
+        pass1_payload["data_decorrenza"] = "In vigore dal 9 Novembre 2026"
+
+        with tempfile.TemporaryDirectory() as tmp:
+            img_path = Path(tmp) / "timetable.png"
+            img_path.write_bytes(b"fake-png-bytes")
+            out_json = Path(tmp) / "timetable.json"
+
+            with patch(
+                "sync_timetable.extract_with_fallback",
+                side_effect=[
+                    (pass1_payload, "gemini-3.5-flash-lite"),
+                    RuntimeError("503 UNAVAILABLE"),
+                ],
+            ):
+                result = extract_timetable_with_gemini(
+                    str(img_path),
+                    class_name="4 BINF",
+                    api_key="fake-api-key",
+                    scan_mode="double",
+                )
+
+            v = result.get("verification", {})
+            self.assertTrue(v.get("verified"))
+            self.assertEqual(v.get("scan_mode"), "double")
+            self.assertEqual(v.get("status"), "SINGLE_PASS_DEGRADED")
+            self.assertEqual(v.get("pass1_model"), "gemini-3.5-flash-lite")
+            self.assertIn("503 UNAVAILABLE", v.get("pass2_error", ""))
+            self.assertGreaterEqual(len(result.get("giorni", [])), 5)
+
+            out_json.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
+            loaded = get_existing_real_timetable(str(out_json), "4 BINF")
+            self.assertIsNotNone(loaded)
+            self.assertEqual(loaded["verification"]["status"], "SINGLE_PASS_DEGRADED")
 
 if __name__ == "__main__":
     unittest.main()

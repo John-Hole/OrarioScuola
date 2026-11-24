@@ -13,7 +13,40 @@ export const config = {
   }
 };
 
-import { cleanRoom } from '../public/js/subject_normalizer.js';
+import { cleanRoom, canonicalizeDayName } from '../public/js/subject_normalizer.js';
+
+const TRANSIENT_HTTP_STATUS = new Set([408, 425, 429, 500, 502, 503, 504]);
+
+async function fetchWithRetry(url, options = {}, { maxAttempts = 3, timeoutMs = 8000, backoffMs = 300, deadlineMs = Infinity } = {}) {
+  let lastError = null;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const remainingMs = deadlineMs - Date.now();
+    if (remainingMs <= 500) {
+      throw lastError || new Error('Tempo massimo esaurito prima del nuovo tentativo');
+    }
+    const effectiveTimeout = Math.max(500, Math.min(timeoutMs, remainingMs));
+    try {
+      const response = await fetch(url, {
+        ...options,
+        signal: AbortSignal.timeout(effectiveTimeout)
+      });
+      if (response.ok || !TRANSIENT_HTTP_STATUS.has(response.status) || attempt === maxAttempts) {
+        return response;
+      }
+      lastError = new Error(`HTTP ${response.status}`);
+    } catch (err) {
+      lastError = err;
+      if (attempt === maxAttempts) {
+        throw err;
+      }
+    }
+    const waitMs = Math.min(backoffMs * attempt, Math.max(0, deadlineMs - Date.now() - 500));
+    if (waitMs > 0) {
+      await new Promise(resolve => setTimeout(resolve, waitMs));
+    }
+  }
+  throw lastError || new Error('Richiesta HTTP fallita');
+}
 
 const TIMETABLE_SCHEMA = {
   type: "object",
@@ -81,9 +114,12 @@ function timeToMinutes(tStr) {
 function normalizeTimetableMultiHourSlots(timetable) {
   if (!timetable || !Array.isArray(timetable.giorni)) return timetable;
 
-  // 0. Rimuovi eventuali caselle di ricreazione o intervallo erroneamente registrate come lezioni
+  // 0. Normalizza nomi dei giorni e rimuovi ricreazioni/pause
   const recessRegex = /ricreazion|intervallo|pausa\s*pranzo/i;
   timetable.giorni.forEach(day => {
+    if (day && day.giorno !== undefined) {
+      day.giorno = canonicalizeDayName(day.giorno);
+    }
     if (Array.isArray(day.lezioni)) {
       day.lezioni = day.lezioni.filter(l => !recessRegex.test(l.materia || ''));
       day.lezioni.sort((a, b) => (timeToMinutes(a.inizio) || 0) - (timeToMinutes(b.inizio) || 0));
@@ -207,7 +243,7 @@ Analizza attentamente il documento fornito ed estrai la struttura oraria complet
 
 REGOLE CRUCIALI:
 1. Rileva gli ORARI ESATTI di inizio e fine per ciascuna ora (1ª, 2ª, 3ª...) esattamente come scritti nell'intestazione o a lato della tabella (es. 08:00-08:54, 08:58-09:48, 09:58-10:48, 10:52-11:42, ecc.). NON inventare gli orari, leggi quelli reali!
-2. Rileva tutti i giorni della settimana presenti (Lunedì, Martedì, Mercoledì, Giovedì, Venerdì, Sabato).
+2. Rileva tutti i giorni della settimana presenti in forma canonica italiana con l'iniziale maiuscola e accento ("Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato").
 3. CELLE UNITE VERTICALMENTE / ORE DOPPIE (CRUCIALE):
    Se una materia occupa un riquadro verticale unico che copre DUE O PIÙ ORE CONSECUTIVE (es. laboratorio o palestra, come 09:58-11:42 che attraversa la 3ª e la 4ª ora, o 08:00-09:48 che copre la 1ª e la 2ª ora, oppure 14:00-15:40 nel pomeriggio che copre la 7ª e l'8ª ora):
    DEVI GENERARE UNA VOCE SEPARATA PER CIASCUNA ORA DI LEZIONE (con stessa materia, aula e docenti).
@@ -257,6 +293,7 @@ export default async function handler(req, res) {
       });
     }
 
+    const deadlineMs = Date.now() + 50000;
     let inlineData = null;
 
     if (imageBase64) {
@@ -265,9 +302,11 @@ export default async function handler(req, res) {
         data: imageBase64.replace(/^data:[^;]+;base64,/, '')
       };
     } else if (imageUrl) {
-      const response = await fetch(imageUrl, {
-        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' }
-      });
+      const response = await fetchWithRetry(
+        imageUrl,
+        { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' } },
+        { maxAttempts: 3, timeoutMs: 8000, backoffMs: 300, deadlineMs }
+      );
       if (!response.ok) {
         throw new Error(`Impossibile scaricare il file dall'URL specificato (HTTP ${response.status})`);
       }
@@ -316,7 +355,6 @@ Estrai l'orario completo di tutti i giorni della settimana SOLO per la classe "$
         }
       ],
       generationConfig: {
-        temperature: 0.1,
         responseMimeType: "application/json",
         responseSchema: responseSchema
       }
@@ -324,23 +362,28 @@ Estrai l'orario completo di tutti i giorni della settimana SOLO per la classe "$
 
     const mainModel = process.env.GEMINI_MAIN_MODEL || 'gemini-3.5-flash-lite';
     const fallbackModel = process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.8-flash';
-    const modelsToTry = [mainModel, fallbackModel];
+    const extraFallbackModels = ['gemini-3.6-flash', 'gemini-2.5-flash'];
+    const modelsToTry = [...new Set([mainModel, fallbackModel, ...extraFallbackModels].filter(Boolean))];
 
     let candidateText = null;
     let lastError = null;
 
     for (const model of modelsToTry) {
+      if (deadlineMs - Date.now() <= 1500) break;
       try {
         const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-        const geminiRes = await fetch(geminiUrl, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': apiKey
+        const geminiRes = await fetchWithRetry(
+          geminiUrl,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': apiKey
+            },
+            body: JSON.stringify(requestBody)
           },
-          body: JSON.stringify(requestBody),
-          signal: AbortSignal.timeout(35000)
-        });
+          { maxAttempts: 2, timeoutMs: 22000, backoffMs: 400, deadlineMs }
+        );
 
         if (geminiRes.ok) {
           const geminiData = await geminiRes.json();
@@ -348,6 +391,7 @@ Estrai l'orario completo di tutti i giorni della settimana SOLO per la classe "$
           if (candidateText) {
             break;
           }
+          lastError = `Modello ${model} ha restituito contenuto vuoto`;
         } else {
           const errBody = await geminiRes.text();
           lastError = `${geminiRes.status}: ${errBody}`;

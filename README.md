@@ -26,7 +26,7 @@ Applicazione PWA moderna per l'orario scolastico con **Live Timeline** (stile Go
    - Caching intelligente (MD5 / Last-Modified / ETag) per evitare chiamate ridondanti.
    - Output strutturato JSON conforme a schema Pydantic.
 5. **Widget per Samsung Galaxy S24:**
-   - Endpoint `data/widget_data.json` per KWGT e One UI Lock Screen / Always On Display.
+   - Endpoint live `/api/widget` (con fallback statico `data/widget_data.json`) per KWGT e One UI Lock Screen / Always On Display.
    - Risponde istantaneamente a: *"Dove devo andare adesso?"* (materia, aula, tempo residuo, cambio ora).
 6. **Sincronizzazione Automatica Pianificata:**
    - GitHub Action con cron ogni lunedì alle 06:30 attivo fino al 31 Gennaio con **doppia scansione di verifica**.
@@ -69,7 +69,7 @@ OrarioScuola/
 ## 🛠️ Come Eseguire in Locale
 
 ### 1. Avvio Server Locale & Sincronizzazione Live PWA
-Avvia il server Python locale che supporta l'endpoint `/api/sync`:
+Avvia il server Python locale che supporta gli endpoint `/api/sync`, `/api/extract` e `/api/widget`:
 ```bash
 python scripts/server.py
 ```

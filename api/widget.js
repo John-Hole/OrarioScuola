@@ -5,7 +5,7 @@
 
 import fs from 'fs';
 import path from 'path';
-import { shortenSubject, cleanRoom, getSubjectColor } from '../public/js/subject_normalizer.js';
+import { shortenSubject, cleanRoom, getSubjectColor, canonicalizeDayName } from '../public/js/subject_normalizer.js';
 
 function timeToMinutes(str) {
   if (!str) return 0;
@@ -120,7 +120,7 @@ export default async function handler(req, res) {
     }
 
     const currentDayName = itDays[dayIdx];
-    const dayData = (timetable.giorni || []).find(d => d.giorno === currentDayName);
+    const dayData = (timetable.giorni || []).find(d => canonicalizeDayName(d?.giorno) === currentDayName);
 
     if (!dayData || !dayData.lezioni || dayData.lezioni.length === 0) {
       return res.status(200).json({

@@ -38,7 +38,7 @@ jobs:
       contents: write
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Verifica Scadenza Automatismo (Fino al 31 Gennaio)
         id: check-date
@@ -57,7 +57,7 @@ jobs:
 
       - name: Configura Python
         if: steps.check-date.outputs.should_run == 'true'
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.11'
           cache: 'pip'
@@ -77,7 +77,7 @@ jobs:
             exit 1
           fi
 
-      - name: Esegui Sincronizzazione Orario (Gemini 3.5 Flash Lite / 3.8 Flash Fallback)
+      - name: Esegui Sincronizzazione Orario (Gemini Vision con Fallback Multi-Modello)
         if: steps.check-date.outputs.should_run == 'true'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

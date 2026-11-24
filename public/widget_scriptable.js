@@ -10,6 +10,7 @@
 // ⚙️ CONFIGURAZIONE: Inserisci l'URL del tuo sito (es. Vercel o locale)
 const BASE_URL = "https://tuo-dominio.vercel.app"; 
 const TIMETABLE_URL = `${BASE_URL}/data/timetable.json`;
+const API_WIDGET_URL = `${BASE_URL}/api/widget`;
 const WIDGET_DATA_URL = `${BASE_URL}/data/widget_data.json`;
 
 // Nome file cache locale
@@ -17,6 +18,17 @@ const CACHE_FILE = "timetable_cache.json";
 
 // Giorni in italiano
 const IT_DAYS = ["Domenica", "Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato"];
+
+function normalizeDayKey(name) {
+  if (!name) return "";
+  return String(name).normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+}
+
+function findDayByName(giorni, targetName) {
+  if (!Array.isArray(giorni)) return null;
+  const targetKey = normalizeDayKey(targetName);
+  return giorni.find(d => normalizeDayKey(d && d.giorno) === targetKey) || null;
+}
 
 function timeToMinutes(str) {
   if (!str) return 0;
@@ -43,7 +55,14 @@ async function loadTimetable() {
 
   // Fallback su widget_data.json sintetico
   try {
+    const req = new Request(API_WIDGET_URL);
+    req.timeoutInterval = 5;
+    return await req.loadJSON();
+  } catch (_apiErr) {}
+
+  try {
     const req = new Request(WIDGET_DATA_URL);
+    req.timeoutInterval = 5;
     return await req.loadJSON();
   } catch (e) {
     return null;
@@ -80,6 +99,25 @@ function cleanRoom(room) {
 
 // Calcola lo stato esatto in tempo reale al minuto corrente
 function computeState(timetable, date = new Date()) {
+  if (timetable && !timetable.giorni && (timetable.status || timetable.badge)) {
+    const colorMap = {
+      IN_CLASS: "#30D158",
+      BREAK: "#FF9F0A",
+      BEFORE_SCHOOL: "#007AFF",
+      FINISHED: "#FF9500",
+      WEEKEND: "#5856D6",
+      NO_LESSONS: "#34C759"
+    };
+    return {
+      badge: timetable.badge || "LIVE",
+      title: timetable.title || "Orario",
+      subtitle: timetable.subtitle || "",
+      room: timetable.room || "",
+      timeLeft: timetable.time_left || "",
+      accentColor: timetable.subject_color || colorMap[timetable.status] || "#0A84FF"
+    };
+  }
+
   if (!timetable || !timetable.giorni) {
     return {
       badge: "OFFLINE",
@@ -94,10 +132,10 @@ function computeState(timetable, date = new Date()) {
   const dayIdx = date.getDay();
   const currentMinutes = date.getHours() * 60 + date.getMinutes();
   const currentDayName = IT_DAYS[dayIdx];
-  const dayData = timetable.giorni.find(d => d.giorno === currentDayName);
+  const dayData = findDayByName(timetable.giorni, currentDayName);
 
   function getFirstOf(dayName) {
-    const d = timetable.giorni.find(x => x.giorno === dayName);
+    const d = findDayByName(timetable.giorni, dayName);
     return d && d.lezioni && d.lezioni.length > 0 ? d.lezioni[0] : null;
   }
 

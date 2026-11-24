@@ -23,7 +23,7 @@ import {
   generateScriptableCode
 } from './widget_helper.js';
 
-import { getSubjectColor } from './subject_normalizer.js';
+import { getSubjectColor, canonicalizeDayName } from './subject_normalizer.js';
 
 import {
   getActiveTimetableId,
@@ -125,7 +125,9 @@ const state = {
   voltaClasses: [],
   voltaSearchQuery: '',
   voltaFilterYear: 'all',
-  selectedSubjectFilter: null
+  selectedSubjectFilter: null,
+  notificationsEnabled: localStorage.getItem('orario_notifications_enabled') === '1',
+  lastNotifiedSlotKey: null
 };
 
 const DAY_ORDER = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì'];
@@ -183,6 +185,7 @@ const elements = {
   navItemSync: document.getElementById('nav-item-sync'),
   navItemWidget: document.getElementById('nav-item-widget'),
   navItemNotifications: document.getElementById('nav-item-notifications'),
+  drawerNotificationsTag: document.getElementById('drawer-notifications-tag'),
   navItemSettings: document.getElementById('nav-item-settings'),
   drawerStatusText: document.getElementById('drawer-status-text'),
   drawerStatusDate: document.getElementById('drawer-status-date'),
@@ -258,6 +261,7 @@ const elements = {
   catalogYearFilters: document.querySelectorAll('.year-filter-btn'),
   voltaAllClassesGrid: document.getElementById('volta-all-classes-grid'),
   voltaClassesCount: document.getElementById('volta-classes-count'),
+  voltaPillCount: document.getElementById('volta-pill-count'),
   modalSavedTimetablesList: document.getElementById('modal-saved-timetables-list'),
 
   // Tab 2: PDF
@@ -460,6 +464,7 @@ function getCurrentDate() {
 async function init() {
   registerServiceWorker();
   setupEventListeners();
+  updateNotificationsTag();
 
   // Applica la visualizzazione iniziale (settimanale da PC, giornaliera da smartphone)
   applyView(state.currentView);
@@ -469,8 +474,8 @@ async function init() {
   state.selectedDay = getSmartDefaultDay(null, initialNow);
   renderDailyHeader();
 
-  const currentOrigin = window.location.origin + window.location.pathname.replace('index.html', '');
-  const widgetFullPath = `${currentOrigin}data/widget_data.json`;
+  const cleanOrigin = window.location.origin.replace(/\/$/, '');
+  const widgetFullPath = `${cleanOrigin}/api/widget`;
   if (elements.widgetUrlDisplay) {
     elements.widgetUrlDisplay.textContent = widgetFullPath;
   }
@@ -662,11 +667,14 @@ async function loadTimetableById(id) {
 }
 
 /**
- * Inizializza il catalogo completo delle 64 classi dell'Istituto A. Volta
+ * Inizializza il catalogo completo delle classi dell'Istituto A. Volta
  */
 async function initVoltaClassesCatalog() {
   try {
     state.voltaClasses = await fetchVoltaClassesList();
+    if (elements.voltaPillCount && state.voltaClasses.length > 0) {
+      elements.voltaPillCount.textContent = `Tutte le ${state.voltaClasses.length} classi`;
+    }
     renderVoltaClassesGrid();
   } catch (err) {
     console.warn('[VOLTA CATALOG] Errore caricamento catalogo classi:', err);
@@ -674,7 +682,7 @@ async function initVoltaClassesCatalog() {
 }
 
 /**
- * Renderizza la griglia filtrabile delle 64 classi del Volta
+ * Renderizza la griglia filtrabile delle classi del Volta
  */
 function renderVoltaClassesGrid() {
   if (!elements.voltaAllClassesGrid) return;
@@ -1530,7 +1538,7 @@ function renderWeeklyView() {
 
   giorni.forEach((day, dIdx) => {
     const colHeader = document.createElement('div');
-    const isToday = (dIdx + 1) === currentDayIndex;
+    const isToday = getDayOfWeekIndex(day.giorno) === currentDayIndex;
     colHeader.className = `grid-header-day ${isToday ? 'is-today' : ''}`;
     colHeader.style.gridRow = '1';
     colHeader.style.gridColumn = String(dIdx + 2);
@@ -1921,7 +1929,7 @@ async function checkForTimetableUpdates(silent = true) {
           }
 
           if ('caches' in window) {
-            caches.open('smart-timetable-v63').then(cache => {
+            caches.open('smart-timetable-v64').then(cache => {
               const resp = new Response(JSON.stringify(state.timetable), {
                 headers: { 'Content-Type': 'application/json' }
               });
@@ -1935,7 +1943,9 @@ async function checkForTimetableUpdates(silent = true) {
 
           if (contentChanged) {
             // Feedback visivo immediato elegante (showSyncBanner gestisce la chiusura automatica)
-            showSyncBanner('success', 'Orario aggiornato automaticamente!', freshDecorrenza ? `In vigore ${freshDecorrenza}` : 'Versione recente');
+            const subtitleMsg = freshDecorrenza ? `In vigore ${freshDecorrenza}` : 'Versione recente';
+            showSyncBanner('success', 'Orario aggiornato automaticamente!', subtitleMsg);
+            sendLocalNotification('Orario scolastico aggiornato', `${state.currentClass}: ${subtitleMsg}`, 'orarioscuola-update');
           }
         }
       }
@@ -1999,6 +2009,22 @@ function tick() {
     checkForTimetableUpdates(true);
   }
 
+  // Notifiche locali su cambio ora / ricreazione quando abilitate dall'utente
+  if (state.notificationsEnabled && !state.simulatedTime) {
+    try {
+      const widgetState = computeClientWidgetState(state.timetable, now);
+      if (widgetState.status === 'IN_CLASS' || widgetState.status === 'BREAK') {
+        const slotKey = `${todayStr}:${widgetState.status}:${widgetState.title}:${widgetState.room}`;
+        if (state.lastNotifiedSlotKey !== null && state.lastNotifiedSlotKey !== slotKey) {
+          const notifTitle = widgetState.status === 'BREAK' ? widgetState.badge : `${widgetState.title}${widgetState.room ? ' • ' + widgetState.room : ''}`;
+          const notifBody = widgetState.subtitle || widgetState.time_left || 'Nuovo blocco orario';
+          sendLocalNotification(notifTitle, notifBody, 'orarioscuola-slot');
+        }
+        state.lastNotifiedSlotKey = slotKey;
+      }
+    } catch (_) {}
+  }
+
   if (state.currentView === 'daily') {
     updateTimelineCursor(elements.timelineContainer, now);
   } else {
@@ -2027,8 +2053,9 @@ function setupEventListeners() {
 
   // Funzioni unificate navigazione giorno con transizione e feedback
   function goToNextDay(source = 'button') {
-    const idx = DAY_ORDER.indexOf(state.selectedDay);
-    const nextIdx = (idx + 1) % DAY_ORDER.length;
+    const idx = DAY_ORDER.findIndex(d => areDaysEqual(d, state.selectedDay));
+    const safeIdx = idx !== -1 ? idx : 0;
+    const nextIdx = (safeIdx + 1) % DAY_ORDER.length;
     state.selectedDay = DAY_ORDER[nextIdx];
     render();
     triggerDayTransitionAnimation('next');
@@ -2038,8 +2065,9 @@ function setupEventListeners() {
   }
 
   function goToPrevDay(source = 'button') {
-    const idx = DAY_ORDER.indexOf(state.selectedDay);
-    const nextIdx = (idx - 1 + DAY_ORDER.length) % DAY_ORDER.length;
+    const idx = DAY_ORDER.findIndex(d => areDaysEqual(d, state.selectedDay));
+    const safeIdx = idx !== -1 ? idx : 0;
+    const nextIdx = (safeIdx - 1 + DAY_ORDER.length) % DAY_ORDER.length;
     state.selectedDay = DAY_ORDER[nextIdx];
     render();
     triggerDayTransitionAnimation('prev');
@@ -2074,10 +2102,10 @@ function setupEventListeners() {
     const chip = e.target.closest('.day-chip');
     if (!chip) return;
     const targetDay = chip.getAttribute('data-day');
-    if (targetDay && targetDay !== state.selectedDay) {
-      const curIdx = DAY_ORDER.indexOf(state.selectedDay);
-      const targetIdx = DAY_ORDER.indexOf(targetDay);
-      state.selectedDay = targetDay;
+    if (targetDay && !areDaysEqual(targetDay, state.selectedDay)) {
+      const curIdx = DAY_ORDER.findIndex(d => areDaysEqual(d, state.selectedDay));
+      const targetIdx = DAY_ORDER.findIndex(d => areDaysEqual(d, targetDay));
+      state.selectedDay = canonicalizeDayName(targetDay);
       render();
       triggerDayTransitionAnimation(targetIdx > curIdx ? 'next' : 'prev');
     }
@@ -2898,6 +2926,13 @@ function setupEventListeners() {
     });
   }
 
+  // Voce "Notifiche" nel Menu del Drawer
+  if (elements.navItemNotifications) {
+    elements.navItemNotifications.addEventListener('click', () => {
+      handleToggleNotifications();
+    });
+  }
+
   // Copia link Widget JSON
   if (elements.btnCopyWidgetUrl && elements.widgetUrlDisplay) {
     elements.btnCopyWidgetUrl.addEventListener('click', () => {
@@ -2930,10 +2965,10 @@ function setupEventListeners() {
         const d = new Date();
         d.setHours(h, m, 0, 0);
 
-        const dayIndexMap = { 'Domenica': 0, 'Lunedì': 1, 'Martedì': 2, 'Mercoledì': 3, 'Giovedì': 4, 'Venerdì': 5, 'Sabato': 6 };
-        if (simDay && dayIndexMap[simDay] !== undefined) {
-          state.selectedDay = simDay;
-          const targetDay = dayIndexMap[simDay];
+        const canonicalSimDay = canonicalizeDayName(simDay);
+        const targetDay = getDayOfWeekIndex(canonicalSimDay);
+        if (canonicalSimDay && targetDay >= 0) {
+          state.selectedDay = canonicalSimDay;
           const currentDay = d.getDay();
           const dayDiff = targetDay - currentDay;
           d.setDate(d.getDate() + dayDiff);
@@ -2996,6 +3031,116 @@ function setupEventListeners() {
   initHeaderScrollCollapse();
 }
 
+
+/**
+ * Gestione Notifiche Locali (cambio ora & aggiornamenti orario Spaggiari)
+ */
+function updateNotificationsTag() {
+  const notifUnsupported = typeof window === 'undefined' || !('Notification' in window);
+  let label = 'Disattive';
+  let active = false;
+
+  if (!notifUnsupported) {
+    if (Notification.permission === 'denied') {
+      label = 'Bloccate';
+    } else if (state.notificationsEnabled && Notification.permission === 'granted') {
+      label = 'Attive';
+      active = true;
+    }
+  } else if (state.notificationsEnabled) {
+    state.notificationsEnabled = false;
+    try { localStorage.setItem('orario_notifications_enabled', '0'); } catch (_) {}
+  }
+
+  if (elements.drawerNotificationsTag) {
+    elements.drawerNotificationsTag.textContent = label;
+  }
+  if (elements.navItemNotifications) {
+    elements.navItemNotifications.setAttribute('aria-pressed', active ? 'true' : 'false');
+    if (label === 'Bloccate') {
+      elements.navItemNotifications.setAttribute('aria-description', 'Permesso notifiche bloccato dal browser');
+    } else {
+      elements.navItemNotifications.removeAttribute('aria-description');
+    }
+  }
+}
+
+async function sendLocalNotification(title, body, tag = 'orarioscuola-event') {
+  if (!state.notificationsEnabled || !('Notification' in window) || Notification.permission !== 'granted') {
+    return;
+  }
+  try {
+    if ('serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg && typeof reg.showNotification === 'function') {
+        await reg.showNotification(title, {
+          body,
+          icon: 'icons/icon.svg',
+          badge: 'icons/icon.svg',
+          tag
+        });
+        return;
+      }
+    }
+    new Notification(title, { body, icon: 'icons/icon.svg', tag });
+  } catch (err) {
+    console.warn('[NOTIFICATIONS] Invio notifica non riuscito:', err?.message || err);
+  }
+}
+
+async function handleToggleNotifications() {
+  if (state.notificationsEnabled && 'Notification' in window && Notification.permission === 'granted') {
+    state.notificationsEnabled = false;
+    state.lastNotifiedSlotKey = null;
+    try { localStorage.setItem('orario_notifications_enabled', '0'); } catch (_) {}
+    updateNotificationsTag();
+    toggleDrawer(false);
+    showSyncBanner('success', 'Notifiche disattivate', 'Puoi riattivarle in qualsiasi momento dal menu');
+    return;
+  }
+
+  if (!('Notification' in window)) {
+    state.notificationsEnabled = false;
+    updateNotificationsTag();
+    toggleDrawer(false);
+    showSyncBanner('error', 'Notifiche non supportate', 'Aggiungi la PWA alla schermata Home per abilitarle');
+    return;
+  }
+
+  if (Notification.permission === 'denied') {
+    state.notificationsEnabled = false;
+    try { localStorage.setItem('orario_notifications_enabled', '0'); } catch (_) {}
+    updateNotificationsTag();
+    toggleDrawer(false);
+    showSyncBanner('error', 'Permesso notifiche negato', 'Abilita le notifiche dalle impostazioni del browser');
+    return;
+  }
+
+  try {
+    let permission = Notification.permission;
+    if (permission === 'default') {
+      permission = await Notification.requestPermission();
+    }
+    if (permission === 'granted') {
+      state.notificationsEnabled = true;
+      try { localStorage.setItem('orario_notifications_enabled', '1'); } catch (_) {}
+      updateNotificationsTag();
+      toggleDrawer(false);
+      showSyncBanner('success', 'Notifiche attivate!', 'Avvisi per cambio ora e aggiornamenti orario');
+      await sendLocalNotification('Notifiche OrarioScuola attive', 'Riceverai avvisi per nuovi orari e cambio ora.', 'orarioscuola-welcome');
+    } else {
+      state.notificationsEnabled = false;
+      try { localStorage.setItem('orario_notifications_enabled', '0'); } catch (_) {}
+      updateNotificationsTag();
+      toggleDrawer(false);
+      showSyncBanner('error', 'Permesso non concesso', 'Concedi l\'accesso alle notifiche per attivarle');
+    }
+  } catch (err) {
+    console.warn('[NOTIFICATIONS] Errore richiesta permesso:', err);
+    toggleDrawer(false);
+    showSyncBanner('error', 'Errore notifiche', err?.message || 'Impossibile attivare le notifiche');
+  }
+}
 
 /**
  * Formatta la data e l'ora della sincronizzazione in stile italiano chiaro
@@ -3242,7 +3387,7 @@ async function triggerSync() {
 
             // Aggiorna anche Cache Storage PWA solo per il preset ufficiale
             if (isPresetActive && 'caches' in window) {
-              caches.open('smart-timetable-v63').then(cache => {
+              caches.open('smart-timetable-v64').then(cache => {
                 const resp = new Response(JSON.stringify(state.timetable), {
                   headers: { 'Content-Type': 'application/json' }
                 });
@@ -3296,7 +3441,7 @@ async function triggerSync() {
               saveOrUpdateTimetable(item, true);
 
               if ('caches' in window) {
-                caches.open('smart-timetable-v63').then(cache => {
+                caches.open('smart-timetable-v64').then(cache => {
                   const resp = new Response(JSON.stringify(state.timetable), {
                     headers: { 'Content-Type': 'application/json' }
                   });

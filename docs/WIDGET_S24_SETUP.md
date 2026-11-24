@@ -6,10 +6,11 @@ Questa guida spiega come visualizzare l'orario scolastico intelligente in tempo 
 
 ## 1. Come Funziona l'Integrazione
 
-L'applicazione genera e aggiorna continuamente un feed JSON ultra-leggero:
+L'applicazione espone un endpoint live in tempo reale (consigliato per KWGT) e un feed JSON statico di fallback:
 ```
-https://<tuo-dominio-o-ip>/data/widget_data.json
+https://<tuo-dominio-o-ip>/api/widget
 ```
+*(Fallback statico di riserva: `https://<tuo-dominio-o-ip>/data/widget_data.json`. L'endpoint `/api/widget` calcola i minuti rimanenti e la lezione corrente sul fuso `Europe/Rome` ad ogni richiesta).*
 
 Questo endpoint risponde in tempo reale alla domanda: **"Dove devo andare adesso?"** fornendo:
 - Durante l'ora di lezione: materia, aula, docenti, tempo alla fine.
@@ -30,7 +31,7 @@ KWGT è lo standard su Android per creare widget perfettamente integrati con il 
 ### Configurazione del Feed JSON
 1. Tocca il widget vuoto per aprire l'editor KWGT.
 2. Crea un **Testo** o usa un componente predefinito in stile One UI (sfondo scuro semitrasparente `#151C2C`, angoli arrotondati a 20dp).
-3. Nelle proprietà del testo, usa le seguenti formule inserendo l'URL del tuo file `widget_data.json` al posto di `[URL_JSON]`:
+3. Nelle proprietà del testo, usa le seguenti formule inserendo l'URL live del tuo widget (`/api/widget`, oppure `widget_data.json` come fallback statico) al posto di `[URL_JSON]`:
 
 | Informazione | Formula KWGT |
 | :--- | :--- |

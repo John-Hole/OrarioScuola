@@ -3,6 +3,7 @@
  * Supporta vista Giornaliera e vista Settimanale in tempo reale senza sovrapposizioni.
  */
 
+import { canonicalizeDayName } from './subject_normalizer.js';
 const IT_DAYS = ["Domenica", "Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato"];
 
 export const IT_MONTHS = [
@@ -29,16 +30,16 @@ export function getFormattedDateForDay(selectedDay, baseDate = new Date()) {
     monday.setDate(baseDate.getDate() - (currentDayOfWeek - 1));
   }
 
-  const dayOrder = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato'];
-  const dayIndex = dayOrder.indexOf(selectedDay);
-  const offset = dayIndex !== -1 ? dayIndex : 0;
+  const canonicalDay = canonicalizeDayName(selectedDay);
+  const dayIndex = getDayOfWeekIndex(canonicalDay);
+  const offset = (dayIndex >= 1 && dayIndex <= 6) ? (dayIndex - 1) : 0;
 
   const targetDate = new Date(monday);
   targetDate.setDate(monday.getDate() + offset);
 
   const dayNum = targetDate.getDate();
   const monthName = IT_MONTHS[targetDate.getMonth()];
-  const dayName = selectedDay ? selectedDay.toUpperCase() : '';
+  const dayName = (canonicalDay || selectedDay || '').toUpperCase();
 
   return `${dayName} ${dayNum} ${monthName}`;
 }
@@ -125,16 +126,16 @@ export function getSmartDefaultDay(timetableDays, date = new Date()) {
   if (availableDays) {
     const foundToday = availableDays.find(d => areDaysEqual(d, todayName));
     if (foundToday) {
-      return foundToday;
+      return canonicalizeDayName(foundToday);
     }
 
     // Nel fine settimana o giorni senza lezioni a calendario (es. Domenica o Sabato libero)
     const foundMonday = availableDays.find(d => areDaysEqual(d, "Lunedì"));
     if (foundMonday) {
-      return foundMonday;
+      return canonicalizeDayName(foundMonday);
     }
 
-    return availableDays[0] || "Lunedì";
+    return canonicalizeDayName(availableDays[0]) || "Lunedì";
   }
 
   // Se il timetable non è ancora stato passato:

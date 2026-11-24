@@ -1,5 +1,7 @@
 import assert from 'assert';
 import { normalizeTimetableMultiHourSlots } from '../public/js/timetable_store.js';
+import { generateScriptableCode } from '../public/js/widget_helper.js';
+import vm from 'node:vm';
 
 console.log('--- Test normalizeTimetableMultiHourSlots ---');
 
@@ -140,5 +142,47 @@ assert.strictEqual(lastLesson.ora, 7, 'Telecomunicazioni Lab deve diventare ora 
 assert.strictEqual(lastLesson.materia, 'TELECOMUNICAZIONI LAB.');
 assert.strictEqual(lastLesson.inizio, '14:00');
 assert.strictEqual(lastLesson.fine, '14:50');
+
+// Test 4: Canonicalizzazione giorni minuscoli/senza accento
+const lowercaseDayTimetable = {
+  classe: "4 BINF",
+  giorni: [
+    { giorno: "lunedi", lezioni: [{ ora: 1, inizio: "08:00", fine: "08:54", materia: "ITALIANO", aula: "B055" }] },
+    { giorno: "mercoledi", lezioni: [{ ora: 3, inizio: "09:58", fine: "11:42", materia: "TPSIT LAB.", aula: "B 045", is_lab: true }] }
+  ]
+};
+const normalizedCanonical = normalizeTimetableMultiHourSlots(lowercaseDayTimetable);
+assert.strictEqual(normalizedCanonical.giorni[0].giorno, 'Lunedì');
+assert.strictEqual(normalizedCanonical.giorni[1].giorno, 'Mercoledì');
+assert.strictEqual(normalizedCanonical.giorni[1].lezioni.length, 2);
+
+// Test 5: Verifica template Scriptable iOS generato (fallback pre-calcolato + lookup case-insensitive)
+const scriptCode = generateScriptableCode('https://example.com');
+const harnessCode = scriptCode
+  .replace(/const widget = await createWidget\(\);[\s\S]*$/, '')
+  + '\nmodule.exports = { computeState, cleanRoom, findDayByName };';
+const sandbox = { module: { exports: {} }, FileManager: {}, Request: function() {}, ListWidget: function() {}, LinearGradient: function() {}, Color: function() {}, Font: {}, Scriptable: {}, config: {} };
+vm.runInNewContext(harnessCode, sandbox);
+const { computeState: scriptableComputeState } = sandbox.module.exports;
+
+const precomputedState = scriptableComputeState({
+  status: 'IN_CLASS',
+  badge: 'IN CORSO',
+  title: 'INFORMATICA',
+  subtitle: 'Poi: STORIA',
+  room: 'C 160',
+  time_left: 'Fine tra 14 min'
+});
+assert.strictEqual(precomputedState.badge, 'IN CORSO', 'Il fallback pre-calcolato da /api/widget non deve mostrare OFFLINE');
+assert.strictEqual(precomputedState.title, 'INFORMATICA');
+assert.strictEqual(precomputedState.room, 'C 160');
+
+const tuesdayLowerState = scriptableComputeState({
+  giorni: [
+    { giorno: 'martedi', lezioni: [{ ora: 1, inizio: '08:00', fine: '08:54', materia: 'ITALIANO', aula: 'B 055' }] }
+  ]
+}, new Date('2026-09-15T08:20:00'));
+assert.strictEqual(tuesdayLowerState.badge, 'IN CORSO');
+assert.strictEqual(tuesdayLowerState.title, 'ITALIANO');
 
 console.log('✓ Tutti i test di sdoppiamento ore doppie e rimozione ricreazioni sono passati con successo!');

@@ -167,3 +167,42 @@ export function cleanRoom(room) {
     .replace(/[()\-*]/g, '')
     .trim() || cleaned;
 }
+
+const CANONICAL_ITALIAN_DAYS = {
+  domenica: 'Domenica',
+  dom: 'Domenica',
+  lunedi: 'Lunedì',
+  lun: 'Lunedì',
+  martedi: 'Martedì',
+  mar: 'Martedì',
+  mercoledi: 'Mercoledì',
+  mer: 'Mercoledì',
+  giovedi: 'Giovedì',
+  gio: 'Giovedì',
+  venerdi: 'Venerdì',
+  ven: 'Venerdì',
+  sabato: 'Sabato',
+  sab: 'Sabato'
+};
+
+/**
+ * Normalizza il nome del giorno della settimana italiano nella forma canonica
+ * con iniziale maiuscola e accento corretto (es. "lunedì" / "lunedi" / "LUN" -> "Lunedì").
+ * @param {string} dayName
+ * @returns {string}
+ */
+export function canonicalizeDayName(dayName) {
+  if (!dayName) return '';
+  const trimmed = String(dayName).trim();
+  if (!trimmed) return '';
+  const normalizedKey = trimmed
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\./g, '')
+    .replace(/\s+/g, '');
+  if (CANONICAL_ITALIAN_DAYS[normalizedKey]) {
+    return CANONICAL_ITALIAN_DAYS[normalizedKey];
+  }
+  return trimmed;
+}

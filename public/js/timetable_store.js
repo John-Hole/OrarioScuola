@@ -5,6 +5,7 @@
  */
 
 import { timeToMinutes } from './timeline.js';
+import { canonicalizeDayName } from './subject_normalizer.js';
 
 const STORAGE_KEY = 'smart_timetable_registry_v1';
 
@@ -32,9 +33,12 @@ export function normalizeTimetableMultiHourSlots(timetable) {
     return timetable;
   }
 
-  // 0. Rimuovi eventuali caselle di ricreazione o intervallo erroneamente registrate come lezioni ordinarie
+  // 0. Canonicalizza nomi dei giorni e rimuovi eventuali caselle di ricreazione/pausa
   const recessRegex = /ricreazion|intervallo|pausa\s*pranzo/i;
   timetable.giorni.forEach(day => {
+    if (day && day.giorno !== undefined) {
+      day.giorno = canonicalizeDayName(day.giorno);
+    }
     if (Array.isArray(day.lezioni)) {
       day.lezioni = day.lezioni.filter(l => !recessRegex.test(l.materia || ''));
       day.lezioni.sort((a, b) => (timeToMinutes(a.inizio) || 0) - (timeToMinutes(b.inizio) || 0));
@@ -444,7 +448,7 @@ export async function loadPresetVolta4Binf() {
 }
 
 /**
- * Carica l'elenco di tutte le 64 classi disponibili dell'Istituto Volta da data/volta_classes.json
+ * Carica l'elenco completo delle classi disponibili dell'Istituto Volta da data/volta_classes.json
  */
 let _cachedVoltaClasses = null;
 export async function fetchVoltaClassesList() {

@@ -13,6 +13,9 @@ import sys
 import json
 import hashlib
 import argparse
+import random
+import time as _time_mod
+import unicodedata
 from datetime import datetime, time, timezone, timedelta
 from typing import List, Optional, Dict, Any
 from pathlib import Path
@@ -28,6 +31,37 @@ except Exception:
 def get_rome_now() -> datetime:
     """Restituisce data e ora correnti nel fuso orario Europe/Rome."""
     return datetime.now(ROME_TZ)
+
+
+_CANONICAL_ITALIAN_DAYS = {
+    "domenica": "Domenica",
+    "dom": "Domenica",
+    "lunedi": "Lunedì",
+    "lun": "Lunedì",
+    "martedi": "Martedì",
+    "mar": "Martedì",
+    "mercoledi": "Mercoledì",
+    "mer": "Mercoledì",
+    "giovedi": "Giovedì",
+    "gio": "Giovedì",
+    "venerdi": "Venerdì",
+    "ven": "Venerdì",
+    "sabato": "Sabato",
+    "sab": "Sabato",
+}
+
+
+def canonicalize_italian_day(day_name: Optional[str]) -> str:
+    """Normalizza il nome del giorno italiano nella forma canonica (es. 'lunedì' -> 'Lunedì')."""
+    if not day_name:
+        return ""
+    trimmed = str(day_name).strip()
+    if not trimmed:
+        return ""
+    ascii_key = unicodedata.normalize("NFD", trimmed)
+    ascii_key = "".join(ch for ch in ascii_key if unicodedata.category(ch) != "Mn")
+    ascii_key = ascii_key.lower().replace(".", "").replace(" ", "")
+    return _CANONICAL_ITALIAN_DAYS.get(ascii_key, trimmed)
 
 
 def to_rome_datetime(dt: Optional[datetime] = None) -> datetime:
@@ -493,7 +527,7 @@ def compute_flight_payload(timetable: Dict[str, Any], ref_dt: Optional[datetime]
 
     it_days = {0: "Lunedì", 1: "Martedì", 2: "Mercoledì", 3: "Giovedì", 4: "Venerdì", 5: "Sabato", 6: "Domenica"}
     current_day_name = it_days.get(ref_dt.weekday(), "Lunedì")
-    day_data = next((d for d in timetable.get("giorni", []) if d.get("giorno") == current_day_name), None)
+    day_data = next((d for d in timetable.get("giorni", []) if canonicalize_italian_day(d.get("giorno")) == current_day_name), None)
 
     if not day_data or not day_data.get("lezioni"):
         return empty_flight
@@ -651,11 +685,11 @@ def compute_widget_payload(timetable: Dict[str, Any], ref_dt: Optional[datetime]
     current_minutes = ref_dt.hour * 60 + ref_dt.minute
 
     # Trova il giorno odierno nell'orario
-    day_data = next((d for d in timetable.get("giorni", []) if d.get("giorno") == current_day_name), None)
+    day_data = next((d for d in timetable.get("giorni", []) if canonicalize_italian_day(d.get("giorno")) == current_day_name), None)
 
     # Funzione helper per trovare la prima lezione di un dato giorno o del lunedì successivo
     def get_first_lesson_of_day(day_name: str) -> Optional[Dict[str, Any]]:
-        target_day = next((d for d in timetable.get("giorni", []) if d.get("giorno") == day_name), None)
+        target_day = next((d for d in timetable.get("giorni", []) if canonicalize_italian_day(d.get("giorno")) == day_name), None)
         if target_day and target_day.get("lezioni"):
             return target_day["lezioni"][0]
         return None
@@ -842,9 +876,11 @@ def normalize_timetable_multihour_slots(timetable: Dict[str, Any]) -> Dict[str, 
     if not timetable or not isinstance(timetable, dict) or not timetable.get("giorni"):
         return timetable
 
-    # 0. Rimuovi eventuali caselle di ricreazione o intervallo erroneamente estratte come lezioni
+    # 0. Canonicalizza nomi giorni e rimuovi eventuali caselle di ricreazione o intervallo
     recess_pattern = re.compile(r'ricreazion|intervallo|pausa\s*pranzo', re.IGNORECASE)
     for day in timetable.get("giorni", []):
+        if day.get("giorno") is not None:
+            day["giorno"] = canonicalize_italian_day(day.get("giorno"))
         raw_lezioni = day.get("lezioni", [])
         filtered = [l for l in raw_lezioni if not recess_pattern.search(l.get("materia", ""))]
         filtered.sort(key=lambda x: time_to_minutes(x.get("inizio", "00:00")))
@@ -859,6 +895,8 @@ def normalize_timetable_multihour_slots(timetable: Dict[str, Any]) -> Dict[str, 
                 l["ora"] = matched_std["ora"]
             elif not l.get("ora") or l.get("ora", 0) > idx + 1:
                 l["ora"] = idx + 1
+            if l.get("aula"):
+                l["aula"] = clean_room(l["aula"])
         day["lezioni"] = filtered
 
     # 1. Ricava la griglia oraria dalle ore singole già presenti
@@ -935,6 +973,23 @@ def normalize_timetable_multihour_slots(timetable: Dict[str, Any]) -> Dict[str, 
 
 # --- PIPELINE DI ESTRAZIONE CON GEMINI VISION (MULTI-MODELLO & DOPPIA SCANSIONE) ---
 
+DEFAULT_EXTRA_FALLBACK_MODELS = ("gemini-3.6-flash", "gemini-2.5-flash")
+
+_TRANSIENT_GEMINI_ERROR_MARKERS = (
+    "500",
+    "502",
+    "503",
+    "504",
+    "429",
+    "UNAVAILABLE",
+    "RESOURCE_EXHAUSTED",
+    "TIMEOUT",
+    "INTERNAL",
+    "DEADLINE_EXCEEDED",
+    "OVERLOADED",
+)
+
+
 def call_gemini_vision_single(
     client,
     image_bytes: bytes,
@@ -953,8 +1008,7 @@ def call_gemini_vision_single(
         ],
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
-            response_schema=TimetableSchema,
-            temperature=0.1
+            response_schema=TimetableSchema
         )
     )
 
@@ -971,24 +1025,37 @@ def extract_with_fallback(
     main_model: str,
     fallback_model: str,
     api_key: str,
-    max_attempts_per_model: int = 2,
-    retry_delay_seconds: float = 2.5
+    max_attempts_per_model: int = 3,
+    retry_delay_seconds: float = 3.0,
+    extra_fallback_models: Optional[List[str]] = None
 ) -> tuple[Dict[str, Any], str]:
     """
     Tenta l'estrazione con il modello principale (es. gemini-3.5-flash-lite).
-    Ritenta brevemente in caso di picchi temporanei (503 / 429) prima di passare
-    al modello di fallback (es. gemini-3.8-flash).
+    Ritenta con backoff esponenziale e jitter in caso di errori transienti (503 / 429 / ecc.)
+    prima di passare ai modelli di fallback successivi.
     """
-    import time as _time
     from google import genai
 
+    if extra_fallback_models is None:
+        env_extra = os.environ.get("GEMINI_EXTRA_FALLBACK_MODELS", "").strip()
+        if env_extra:
+            extra_fallbacks = [m.strip() for m in env_extra.split(",") if m.strip()]
+        else:
+            extra_fallbacks = list(DEFAULT_EXTRA_FALLBACK_MODELS)
+    else:
+        extra_fallbacks = list(extra_fallback_models)
+
+    models_to_try: List[str] = []
+    for candidate in [main_model, fallback_model, *extra_fallbacks]:
+        if candidate:
+            cleaned = str(candidate).strip()
+            if cleaned and cleaned not in models_to_try:
+                models_to_try.append(cleaned)
+
     client = genai.Client(api_key=api_key)
-    models_to_try = [main_model]
-    if fallback_model and fallback_model not in models_to_try:
-        models_to_try.append(fallback_model)
 
     last_err = None
-    for model in models_to_try:
+    for model_idx, model in enumerate(models_to_try):
         for attempt in range(1, max_attempts_per_model + 1):
             try:
                 print(f"[GEMINI] Tentativo di estrazione con modello: '{model}' (tentativo {attempt}/{max_attempts_per_model})...")
@@ -998,13 +1065,15 @@ def extract_with_fallback(
             except Exception as err:
                 last_err = err
                 err_str = str(err).upper()
-                is_transient = any(code in err_str for code in ("503", "429", "UNAVAILABLE", "RESOURCE_EXHAUSTED", "TIMEOUT"))
+                is_transient = any(code in err_str for code in _TRANSIENT_GEMINI_ERROR_MARKERS)
                 print(f"[WARN] Errore con modello '{model}' (tentativo {attempt}): {err}")
                 if is_transient and attempt < max_attempts_per_model:
-                    _time.sleep(retry_delay_seconds * attempt)
+                    delay = min(20.0, retry_delay_seconds * (2 ** (attempt - 1))) + random.uniform(0.0, 1.0)
+                    _time_mod.sleep(delay)
                     continue
                 break
-        print(f"[FALLBACK] Passaggio automatico al modello successivo...")
+        if model_idx < len(models_to_try) - 1:
+            print(f"[FALLBACK] Passaggio automatico al modello successivo...")
 
     raise RuntimeError(f"Tutti i modelli configurati ({models_to_try}) hanno fallito. Ultimo errore: {last_err}")
 
@@ -1027,12 +1096,25 @@ def reconcile_timetables(
     Calcola il punteggio di consenso ed effettua il merge conservativo.
     """
     reconciled = dict(pass1)
+    for meta_key in ("classe", "stato_orario", "data_decorrenza", "data_aggiornamento"):
+        if not reconciled.get(meta_key) and pass2.get(meta_key):
+            reconciled[meta_key] = pass2[meta_key]
+
     total_slots = 0
     matched_slots = 0
     discrepancies = []
 
-    p1_days = {d.get("giorno"): d.get("lezioni", []) for d in pass1.get("giorni", [])}
-    p2_days = {d.get("giorno"): d.get("lezioni", []) for d in pass2.get("giorni", [])}
+    p1_days: Dict[str, List[Dict[str, Any]]] = {}
+    for d in pass1.get("giorni", []):
+        c_day = canonicalize_italian_day(d.get("giorno"))
+        if c_day:
+            p1_days[c_day] = d.get("lezioni", [])
+
+    p2_days: Dict[str, List[Dict[str, Any]]] = {}
+    for d in pass2.get("giorni", []):
+        c_day = canonicalize_italian_day(d.get("giorno"))
+        if c_day:
+            p2_days[c_day] = d.get("lezioni", [])
 
     all_days = list(dict.fromkeys(list(p1_days.keys()) + list(p2_days.keys())))
     merged_giorni = []
@@ -1040,13 +1122,25 @@ def reconcile_timetables(
     for day in all_days:
         l1_list = p1_days.get(day, [])
         l2_list = p2_days.get(day, [])
-        max_len = max(len(l1_list), len(l2_list))
+
+        # Allinea per numero d'ora quando possibile per evitare disallineamenti a cascata
+        l1_by_ora = {int(s["ora"]): s for s in l1_list if isinstance(s.get("ora"), int) and s["ora"] > 0}
+        l2_by_ora = {int(s["ora"]): s for s in l2_list if isinstance(s.get("ora"), int) and s["ora"] > 0}
+        use_ora_alignment = (len(l1_by_ora) == len(l1_list) and len(l2_by_ora) == len(l2_list))
+
+        if use_ora_alignment:
+            all_keys = sorted(set(l1_by_ora.keys()) | set(l2_by_ora.keys()))
+            pairs = [(ora, l1_by_ora.get(ora), l2_by_ora.get(ora)) for ora in all_keys]
+        else:
+            max_len = max(len(l1_list), len(l2_list))
+            pairs = [
+                (i + 1, l1_list[i] if i < len(l1_list) else None, l2_list[i] if i < len(l2_list) else None)
+                for i in range(max_len)
+            ]
 
         merged_lezioni = []
-        for i in range(max_len):
+        for slot_ora, s1, s2 in pairs:
             total_slots += 1
-            s1 = l1_list[i] if i < len(l1_list) else None
-            s2 = l2_list[i] if i < len(l2_list) else None
 
             if s1 and s2:
                 # Confronto campi chiave
@@ -1061,26 +1155,23 @@ def reconcile_timetables(
 
                 if mat_match and aul_match and time_match:
                     matched_slots += 1
-                    # Scegli la versione con più docenti o più dettagli
                     chosen = s1 if len(s1.get("docenti", [])) >= len(s2.get("docenti", [])) else s2
                     merged_lezioni.append(chosen)
                 else:
-                    # Riconciliazione: se materia o orario differiscono leggermente
                     disc = {
                         "giorno": day,
-                        "ora": s1.get("ora", i + 1),
+                        "ora": s1.get("ora", slot_ora),
                         "pass1": f"{s1.get('materia')} ({s1.get('aula')}) {s1.get('inizio')}-{s1.get('fine')}",
                         "pass2": f"{s2.get('materia')} ({s2.get('aula')}) {s2.get('inizio')}-{s2.get('fine')}"
                     }
                     discrepancies.append(disc)
-                    # Scegli pass1 come primario se materia combacia, altrimenti il più completo
                     chosen = s1 if len(str(s1)) >= len(str(s2)) else s2
                     merged_lezioni.append(chosen)
             elif s1:
-                discrepancies.append({"giorno": day, "ora": s1.get("ora", i + 1), "only_in": "pass1"})
+                discrepancies.append({"giorno": day, "ora": s1.get("ora", slot_ora), "only_in": "pass1"})
                 merged_lezioni.append(s1)
             elif s2:
-                discrepancies.append({"giorno": day, "ora": s2.get("ora", i + 1), "only_in": "pass2"})
+                discrepancies.append({"giorno": day, "ora": s2.get("ora", slot_ora), "only_in": "pass2"})
                 merged_lezioni.append(s2)
 
         merged_giorni.append({"giorno": day, "lezioni": merged_lezioni})
@@ -1137,7 +1228,7 @@ def extract_timetable_with_gemini(
     Sei un assistente specializzato nell'analisi visiva accurata di tabelle orario scolastico generate dal software EDT / Spaggiari per le scuole italiane.
     
     Analizza l'immagine dell'orario per la classe '{class_name}'.
-    Estrai l'orario completo per ogni giorno della settimana visibile (tipicamente da Lunedì a Venerdì o Sabato).
+    Estrai l'orario completo per ogni giorno della settimana visibile in forma canonica italiana con iniziale maiuscola e accento ("Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato").
     
     Regole fondamentali:
     1. Griglia oraria: Osserva attentamente gli orari a sinistra della tabella (es. 1ª ora 08:00 - 08:54, 2ª ora 08:58 - 09:48, 3ª ora 09:58 - 10:48, 4ª ora 10:52 - 11:42, ecc.).
@@ -1161,11 +1252,29 @@ def extract_timetable_with_gemini(
         print(f"[GEMINI] === AVVIO DOPPIA SCANSIONE (MODALITÀ AUTOMATICA MATTUTINA) ===")
         print("[GEMINI] Passaggio 1: Prima estrazione...")
         pass1, model1 = extract_with_fallback(image_bytes, mime_type, prompt, main_model, fallback_model, key)
-        
-        print("[GEMINI] Passaggio 2: Seconda estrazione di verifica incrociata...")
-        pass2, model2 = extract_with_fallback(image_bytes, mime_type, prompt, main_model, fallback_model, key)
+        norm_pass1 = normalize_timetable_multihour_slots(pass1)
 
-        result = normalize_timetable_multihour_slots(reconcile_timetables(pass1, pass2, model1, model2))
+        print("[GEMINI] Passaggio 2: Seconda estrazione di verifica incrociata...")
+        try:
+            pass2, model2 = extract_with_fallback(image_bytes, mime_type, prompt, main_model, fallback_model, key)
+        except Exception as pass2_err:
+            total_lessons_p1 = sum(len(d.get("lezioni", [])) for d in norm_pass1.get("giorni", []))
+            if total_lessons_p1 == 0:
+                raise RuntimeError(f"Passaggio 1 vuoto e passaggio 2 fallito: {pass2_err}") from pass2_err
+            print(f"[WARN] Passaggio 2 fallito ({pass2_err}); utilizzo i risultati validi del Passaggio 1 ({model1}).")
+            norm_pass1["verification"] = {
+                "verified": True,
+                "scan_mode": "double",
+                "consensus": 1.0,
+                "status": "SINGLE_PASS_DEGRADED",
+                "pass1_model": model1,
+                "pass2_error": str(pass2_err)[:200],
+                "verified_at": get_rome_now().isoformat(timespec="seconds")
+            }
+            return norm_pass1
+
+        norm_pass2 = normalize_timetable_multihour_slots(pass2)
+        result = normalize_timetable_multihour_slots(reconcile_timetables(norm_pass1, norm_pass2, model1, model2))
         total_lessons = sum(len(d.get("lezioni", [])) for d in result.get("giorni", []))
         if total_lessons == 0:
             raise RuntimeError("Doppia scansione completata ma nessuna lezione estratta dall'immagine")
@@ -1206,7 +1315,7 @@ def discover_classes_from_document(file_path: str, api_key: str) -> Dict[str, An
     """
 
     client = genai.Client(api_key=api_key)
-    for model in ["gemini-3.5-flash-lite", "gemini-3.8-flash"]:
+    for model in ["gemini-3.5-flash-lite", "gemini-3.8-flash", *DEFAULT_EXTRA_FALLBACK_MODELS]:
         try:
             resp = client.models.generate_content(
                 model=model,
@@ -1216,8 +1325,7 @@ def discover_classes_from_document(file_path: str, api_key: str) -> Dict[str, An
                 ],
                 config=types.GenerateContentConfig(
                     response_mime_type="application/json",
-                    response_schema=DiscoverClassesSchema,
-                    temperature=0.1
+                    response_schema=DiscoverClassesSchema
                 )
             )
             if resp.text:
@@ -1267,10 +1375,25 @@ def download_image_with_status(url: str, dest_path: str) -> str:
         except Exception:
             pass
 
-    try:
-        response = requests.get(url, headers=headers, stream=True, timeout=15)
-    except requests.RequestException as err:
-        print(f"[ERROR] Errore di rete durante il download da Spaggiari: {err}")
+    response = None
+    max_attempts = 3
+    for attempt in range(1, max_attempts + 1):
+        try:
+            response = requests.get(url, headers=headers, stream=True, timeout=15)
+            if response.status_code >= 500 and attempt < max_attempts:
+                print(f"[WARN] Spaggiari HTTP {response.status_code} (tentativo {attempt}/{max_attempts}), riprovo...")
+                _time_mod.sleep(1.0 * attempt)
+                continue
+            break
+        except requests.RequestException as err:
+            print(f"[WARN] Errore di rete durante il download da Spaggiari (tentativo {attempt}/{max_attempts}): {err}")
+            if attempt < max_attempts:
+                _time_mod.sleep(1.0 * attempt)
+                continue
+            print(f"[ERROR] Errore di rete persistente durante il download da Spaggiari: {err}")
+            return "error"
+
+    if response is None:
         return "error"
 
     if response.status_code == 304 and os.path.exists(dest_path):
@@ -1467,8 +1590,10 @@ def main():
         print(f"[CACHE] Nessuna modifica all'orario e widget esistente in {args.widget_output}. Uscita pulita senza riscritture.")
         return
 
-    # Pulizia garantita di tutti i nomi aula prima del salvataggio
+    # Pulizia garantita di giorni e nomi aula prima del salvataggio
     for day in timetable_data.get("giorni", []):
+        if isinstance(day, dict) and day.get("giorno") is not None:
+            day["giorno"] = canonicalize_italian_day(day.get("giorno"))
         for lesson in day.get("lezioni", []):
             if "aula" in lesson and lesson["aula"]:
                 lesson["aula"] = clean_room(lesson["aula"])

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'smart-timetable-v63';
+const CACHE_NAME = 'smart-timetable-v64';
 const STATIC_ASSETS = [
   '/',
   '/css/style.css',

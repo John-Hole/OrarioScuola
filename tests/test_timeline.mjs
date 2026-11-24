@@ -330,6 +330,11 @@ updateTimelineCursor(mockContainer, now1015);
 assert.strictEqual(storiaCard.classList.contains('is-active'), false, 'Non deve attivare card se si visualizza un giorno diverso da oggi');
 assert.strictEqual(liveCursor.style.display, 'none', 'Il cursore non deve essere mostrato in un giorno diverso da oggi');
 
+assert.strictEqual(getFormattedDateForDay('martedi', todayMonday), 'MARTEDÌ 22 SETTEMBRE');
+assert.strictEqual(getFormattedDateForDay('giovedì', todayMonday), 'GIOVEDÌ 24 SETTEMBRE');
+const lowercaseDays = [{ giorno: 'lunedi' }, { giorno: 'martedi' }, { giorno: 'mercoledì' }];
+assert.strictEqual(getSmartDefaultDay(lowercaseDays, wedMorning), 'Mercoledì', 'getSmartDefaultDay deve restituire nomi giorno canonici capitalizzati');
+assert.strictEqual(getSmartDefaultDay(lowercaseDays, satMorning), 'Lunedì', 'getSmartDefaultDay nel weekend deve restituire Lunedì canonico');
 console.log('✓ Tutti i test per updateTimelineCursor e gestione attiva sono passati con successo!');
 
 

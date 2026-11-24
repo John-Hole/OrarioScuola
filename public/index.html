@@ -13,7 +13,7 @@
   <meta name="apple-mobile-web-app-title" content="OrarioScuola">
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
 
-  <link rel="stylesheet" href="css/style.css?v=63">
+  <link rel="stylesheet" href="css/style.css?v=64">
 </head>
 <body>
   <div id="app" class="app-layout">
@@ -222,7 +222,7 @@
           <span class="mode-pill-icon">🏛️</span>
           <div class="mode-pill-texts">
             <span class="mode-pill-title">Classi Volta</span>
-            <span class="mode-pill-sub">Tutte le 64 classi</span>
+            <span class="mode-pill-sub" id="volta-pill-count">Tutte le 80 classi</span>
           </div>
         </button>
       </div>
@@ -357,7 +357,7 @@
             <div class="preset-volta-catalog">
               <div class="catalog-header-row">
                 <h3 class="section-card-title">Classi Istituto Volta</h3>
-                <span class="catalog-counter" id="volta-classes-count">64 classi</span>
+                <span class="catalog-counter" id="volta-classes-count">80 classi</span>
               </div>
 
               <!-- Barra di ricerca rapida classe -->
@@ -563,15 +563,18 @@
           <span class="item-arrow">›</span>
         </button>
 
-        <button class="drawer-item" id="nav-item-notifications">
+        <button class="drawer-item" id="nav-item-notifications" type="button" aria-pressed="false">
           <div class="item-left">
-            <svg class="item-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <svg class="item-icon" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
               <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
             </svg>
             <span class="item-label">Notifiche</span>
           </div>
-          <span class="item-arrow">›</span>
+          <div class="drawer-item-right-wrap">
+            <span class="drawer-item-sub-tag" id="drawer-notifications-tag" aria-hidden="true">Disattive</span>
+            <span class="item-arrow" aria-hidden="true">›</span>
+          </div>
         </button>
 
         <button class="drawer-item" id="nav-item-settings">
@@ -698,7 +701,7 @@
               <div class="tutorial-box">
                 <span class="box-label">Indirizzo del feed JSON:</span>
                 <div class="code-copy-row">
-                  <code id="widget-url-display">data/widget_data.json</code>
+                  <code id="widget-url-display">api/widget</code>
                   <button id="btn-copy-widget-url" class="btn-modal-action">Copia Link</button>
                 </div>
               </div>
@@ -1016,7 +1019,7 @@ const BASE_URL = "..."; // Configurato automaticamente
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=63"></script>
+  <script type="module" src="js/app.js?v=64"></script>
   <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('sw.js').then(function(reg) {

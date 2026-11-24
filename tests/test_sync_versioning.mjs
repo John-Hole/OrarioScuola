@@ -10,8 +10,9 @@ import {
   parseVerifiedTimestamp,
   computeTimetableContentSignature
 } from '../public/js/timetable_store.js';
-import { getRomeClock } from '../api/widget.js';
+import widgetHandler, { getRomeClock } from '../api/widget.js';
 import syncHandler from '../api/sync.js';
+import extractHandler from '../api/extract.js';
 
 console.log('--- Test Versioning, Timezone Europe/Rome & API Sync ---');
 
@@ -239,6 +240,106 @@ try {
     assert.strictEqual(res.getBody().timetable.giorni[0].lezioni[0].aula, 'B 055');
     assert.strictEqual(seenUrlQueryKey, false, 'La API key Gemini non deve mai essere passata via query string ?key=');
     assert.strictEqual(seenHeaderKey, 'dummy-test-token', 'La API key Gemini deve essere inviata tramite header x-goog-api-key');
+  }
+
+  // 5e. Retry su 502 transitorio di Spaggiari + sdoppiamento multi-ora + canonicalizzazione giorno
+  {
+    process.env.GEMINI_API_KEY = 'dummy-test-token';
+    const updatedPng = Buffer.from('fake-png-multihour-retry');
+    let spaggiariCalls = 0;
+
+    globalThis.fetch = async (url) => {
+      const sUrl = String(url);
+      if (sUrl.includes('generativelanguage.googleapis.com')) {
+        return new Response(JSON.stringify({
+          candidates: [{
+            content: {
+              parts: [{
+                text: JSON.stringify({
+                  classe: '4 BINF',
+                  stato_orario: 'Orario definitivo',
+                  data_decorrenza: 'dal 23 novembre 2026',
+                  giorni: [{
+                    giorno: 'martedi',
+                    lezioni: [{ ora: 3, inizio: '09:58', fine: '11:42', materia: 'TPSIT LAB.', docenti: ['ROSSI'], aula: 'B045 - P.T. EST', is_lab: true }]
+                  }]
+                })
+              }]
+            }
+          }]
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      spaggiariCalls += 1;
+      if (spaggiariCalls === 1) {
+        return new Response('Transient Bad Gateway', { status: 502 });
+      }
+      return new Response(updatedPng, { status: 200 });
+    };
+
+    const req = { method: 'POST', body: { class_name: '4 BINF', force: true }, query: {} };
+    const res = createMockRes();
+    await syncHandler(req, res);
+    assert.strictEqual(spaggiariCalls, 2, 'Spaggiari 502 transitorio deve essere ritentato');
+    assert.strictEqual(res.getStatus(), 200);
+    assert.strictEqual(res.getBody().timetable.giorni[0].giorno, 'Martedì');
+    assert.strictEqual(res.getBody().timetable.giorni[0].lezioni.length, 2, '/api/sync deve sdoppiare blocchi >65 min');
+    assert.strictEqual(res.getBody().timetable.giorni[0].lezioni[0].ora, 3);
+    assert.strictEqual(res.getBody().timetable.giorni[0].lezioni[1].ora, 4);
+    assert.strictEqual(res.getBody().timetable.giorni[0].lezioni[0].aula, 'B 045');
+  }
+
+  // 5f. /api/widget con nomi giorno minuscoli nel JSON statico
+  {
+    fs.writeFileSync(path.join(tmpDir, 'public', 'data', 'timetable.json'), JSON.stringify({
+      classe: '4 BINF',
+      giorni: [
+        { giorno: 'lunedì', lezioni: [{ ora: 1, inizio: '08:00', fine: '08:54', materia: 'ITALIANO', aula: 'B 055' }] },
+        { giorno: 'martedi', lezioni: [{ ora: 1, inizio: '08:00', fine: '08:54', materia: 'STORIA', aula: 'B 055' }] }
+      ]
+    }));
+    const req = { method: 'GET', query: {} };
+    const res = createMockRes();
+    await widgetHandler(req, res);
+    assert.strictEqual(res.getStatus(), 200);
+    assert.ok(res.getBody().status);
+    assert.ok(res.getBody().badge);
+    assert.ok('flight_visible' in res.getBody());
+  }
+
+  // 5g. /api/extract con canonicalizzazione giorno e sdoppiamento multi-ora
+  {
+    process.env.GEMINI_API_KEY = 'dummy-test-token';
+    globalThis.fetch = async (url) => {
+      if (String(url).includes('generativelanguage.googleapis.com')) {
+        return new Response(JSON.stringify({
+          candidates: [{
+            content: {
+              parts: [{
+                text: JSON.stringify({
+                  classe: '4 AINF',
+                  stato_orario: 'Orario provvisorio',
+                  data_decorrenza: 'dal 23 novembre 2026',
+                  giorni: [{
+                    giorno: 'lunedi',
+                    lezioni: [{ ora: 3, inizio: '09:58', fine: '11:42', materia: 'SISTEMI E RETI LAB.', docenti: [], aula: 'C170', is_lab: true }]
+                  }]
+                })
+              }]
+            }
+          }]
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return new Response(Buffer.from('fake-image-bytes'), { status: 200 });
+    };
+
+    const req = { method: 'POST', body: { imageBase64: Buffer.from('tiny-png').toString('base64'), targetClass: '4 AINF' } };
+    const res = createMockRes();
+    await extractHandler(req, res);
+    assert.strictEqual(res.getStatus(), 200);
+    assert.strictEqual(res.getBody().success, true);
+    assert.strictEqual(res.getBody().timetable.giorni[0].giorno, 'Lunedì');
+    assert.strictEqual(res.getBody().timetable.giorni[0].lezioni.length, 2);
+    assert.strictEqual(res.getBody().timetable.giorni[0].lezioni[0].aula, 'C 170');
   }
 
   console.log('✓ Handler /api/sync verificato (hash hit, cross-classe, errori 502/503, estrazione Gemini con x-goog-api-key)');
