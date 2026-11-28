@@ -1,7 +1,7 @@
 {
   "classe": "4 BINF",
   "stato_orario": "ORARIO IN VIGORE",
-  "data_decorrenza": "dal 23 Novembre 2026",
+  "data_decorrenza": "dal 30 Novembre 2026",
   "data_aggiornamento": "Index Education 2026",
   "classi_disponibili": null,
   "giorni": [
@@ -12,7 +12,7 @@
           "ora": 1,
           "inizio": "08:00",
           "fine": "08:54",
-          "materia": "SISTEMI E RETI LAB.",
+          "materia": "SISTEMI E RETI",
           "docenti": [
             "MANCINO R.",
             "RIGHI A."
@@ -25,7 +25,7 @@
           "ora": 2,
           "inizio": "08:58",
           "fine": "09:48",
-          "materia": "SISTEMI E RETI LAB.",
+          "materia": "SISTEMI E RETI",
           "docenti": [
             "MANCINO R.",
             "RIGHI A."
@@ -64,7 +64,7 @@
           "ora": 5,
           "inizio": "11:52",
           "fine": "12:42",
-          "materia": "INFORMATICA LAB.",
+          "materia": "INFORMATICA",
           "docenti": [
             "BATOCCHI M.",
             "GIAPPICHINI A."
@@ -97,11 +97,12 @@
           "fine": "08:54",
           "materia": "AAIRC",
           "docenti": [
-            "BACCARELLI M."
+            "BACCARELLI M.",
+            "SEPICACCHI S."
           ],
           "aula": "B 180",
-          "is_lab": false,
-          "note": "2°GQ+4BINF"
+          "is_lab": true,
+          "note": null
         },
         {
           "ora": 2,
@@ -119,7 +120,7 @@
           "ora": 3,
           "inizio": "09:58",
           "fine": "10:48",
-          "materia": "TPSIT LAB.",
+          "materia": "TPSIT",
           "docenti": [
             "CIUCHETTI M.",
             "CRISPOLTI M."
@@ -132,7 +133,7 @@
           "ora": 4,
           "inizio": "10:52",
           "fine": "11:42",
-          "materia": "TPSIT LAB.",
+          "materia": "TPSIT",
           "docenti": [
             "CIUCHETTI M.",
             "CRISPOLTI M."
@@ -169,7 +170,7 @@
           "ora": 7,
           "inizio": "14:00",
           "fine": "14:50",
-          "materia": "TELECOMUNICAZIONI LAB.",
+          "materia": "TELECOMUNICAZIONI",
           "docenti": [
             "DI GRAZIA N.",
             "GAGLIARDI M.",
@@ -183,7 +184,7 @@
           "ora": 8,
           "inizio": "14:50",
           "fine": "15:40",
-          "materia": "TELECOMUNICAZIONI LAB.",
+          "materia": "TELECOMUNICAZIONI",
           "docenti": [
             "DI GRAZIA N.",
             "GAGLIARDI M.",
@@ -240,7 +241,7 @@
           "ora": 4,
           "inizio": "10:52",
           "fine": "11:42",
-          "materia": "TP SIT",
+          "materia": "TPSIT",
           "docenti": [
             "CIUCHETTI M."
           ],
@@ -252,7 +253,7 @@
           "ora": 5,
           "inizio": "11:52",
           "fine": "12:42",
-          "materia": "SISTEMI e RETI",
+          "materia": "SISTEMI E RETI",
           "docenti": [
             "MANCINO R."
           ],
@@ -281,7 +282,7 @@
           "ora": 1,
           "inizio": "08:00",
           "fine": "08:54",
-          "materia": "INFORMATICA LAB.",
+          "materia": "INFORMATICA",
           "docenti": [
             "BATOCCHI M.",
             "DI GRAZIA N.",
@@ -295,7 +296,7 @@
           "ora": 2,
           "inizio": "08:58",
           "fine": "09:48",
-          "materia": "INFORMATICA LAB.",
+          "materia": "INFORMATICA",
           "docenti": [
             "BATOCCHI M.",
             "DI GRAZIA N.",
@@ -346,7 +347,7 @@
           "ora": 6,
           "inizio": "12:46",
           "fine": "13:36",
-          "materia": "SISTEMI e RETI",
+          "materia": "SISTEMI E RETI",
           "docenti": [
             "DI GRAZIA N.",
             "MANCINO R."
@@ -366,10 +367,10 @@
           "fine": "08:54",
           "materia": "SCIENZE MOTORIE",
           "docenti": [
-            "PAPINI"
+            "PAPINI S."
           ],
           "aula": "Palestra",
-          "is_lab": false,
+          "is_lab": true,
           "note": null
         },
         {
@@ -378,10 +379,10 @@
           "fine": "09:48",
           "materia": "SCIENZE MOTORIE",
           "docenti": [
-            "PAPINI"
+            "PAPINI S."
           ],
           "aula": "Palestra",
-          "is_lab": false,
+          "is_lab": true,
           "note": null
         },
         {
@@ -390,8 +391,8 @@
           "fine": "10:48",
           "materia": "INFORMATICA",
           "docenti": [
-            "BATOCCHI",
-            "DI GRAZIA"
+            "BATOCCHI M.",
+            "DI GRAZIA N."
           ],
           "aula": "Olmo 303",
           "is_lab": false,
@@ -403,8 +404,8 @@
           "fine": "11:42",
           "materia": "INFORMATICA",
           "docenti": [
-            "BATOCCHI",
-            "DI GRAZIA"
+            "BATOCCHI M.",
+            "DI GRAZIA N."
           ],
           "aula": "Olmo 303",
           "is_lab": false,
@@ -416,8 +417,8 @@
           "fine": "12:42",
           "materia": "MATEMATICA",
           "docenti": [
-            "DI GRAZIA",
-            "POGGIONI"
+            "DI GRAZIA N.",
+            "POGGIONI M."
           ],
           "aula": "Olmo 303",
           "is_lab": false,
@@ -429,8 +430,8 @@
           "fine": "13:36",
           "materia": "MATEMATICA",
           "docenti": [
-            "DI GRAZIA",
-            "POGGIONI"
+            "DI GRAZIA N.",
+            "POGGIONI M."
           ],
           "aula": "Olmo 303",
           "is_lab": false,
@@ -442,14 +443,14 @@
   "verification": {
     "verified": true,
     "scan_mode": "double",
-    "consensus": 0.19,
+    "consensus": 0.94,
     "status": "RECONCILED",
     "pass1_model": "gemini-3.5-flash-lite",
     "pass2_model": "gemini-3.5-flash-lite",
     "total_slots_checked": 32,
-    "matched_slots": 6,
-    "discrepancies_resolved": 26,
-    "verified_at": "2026-11-22T00:19:10+01:00",
-    "hash": "6833c9e3f76f5855ed6f7f5de92f8517"
+    "matched_slots": 30,
+    "discrepancies_resolved": 2,
+    "verified_at": "2026-11-28T16:33:49+01:00",
+    "hash": "3693380643fabe110d27a6cfeb9d8ba9"
   }
 }
