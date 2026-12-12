@@ -1,7 +1,7 @@
 {
   "classe": "4 BINF",
-  "stato_orario": "Orario Definitivo",
-  "data_decorrenza": "dal 9 Dicembre 2026",
+  "stato_orario": "ORARIO IN VIGORE",
+  "data_decorrenza": "dal 14 DICEMBRE 2026",
   "data_aggiornamento": "Index Education 2026",
   "classi_disponibili": null,
   "giorni": [
@@ -12,27 +12,26 @@
           "ora": 1,
           "inizio": "08:00",
           "fine": "08:54",
-          "materia": "SISTEMI E RETI LAB.",
+          "materia": "SISTEMI e RETI LAB.",
           "docenti": [
             "MANCINO R.",
             "RIGHI A."
           ],
           "aula": "B 010",
           "is_lab": true,
-          "note": null
+          "note": "20 alunni"
         },
         {
           "ora": 2,
           "inizio": "08:58",
           "fine": "09:48",
-          "materia": "SISTEMI E RETI LAB.",
+          "materia": "INFORMATICA",
           "docenti": [
-            "MANCINO R.",
-            "RIGHI A."
+            "BATOCCHI M."
           ],
-          "aula": "B 010",
-          "is_lab": true,
-          "note": null
+          "aula": "C 195",
+          "is_lab": false,
+          "note": "20 alunni"
         },
         {
           "ora": 3,
@@ -40,12 +39,12 @@
           "fine": "10:48",
           "materia": "ITALIANO",
           "docenti": [
-            "LONZINI",
-            "TOMASSONI"
+            "LONZINI S.",
+            "TOMASSONI V."
           ],
           "aula": "B 055",
           "is_lab": false,
-          "note": null
+          "note": "20 alunni"
         },
         {
           "ora": 4,
@@ -53,12 +52,12 @@
           "fine": "11:42",
           "materia": "ITALIANO",
           "docenti": [
-            "LONZINI",
-            "TOMASSONI"
+            "LONZINI S.",
+            "TOMASSONI V."
           ],
           "aula": "B 055",
           "is_lab": false,
-          "note": null
+          "note": "20 alunni"
         },
         {
           "ora": 5,
@@ -71,7 +70,7 @@
           ],
           "aula": "C 170",
           "is_lab": true,
-          "note": null
+          "note": "20 alunni"
         },
         {
           "ora": 6,
@@ -79,12 +78,12 @@
           "fine": "13:36",
           "materia": "INGLESE",
           "docenti": [
-            "GUERCINI",
-            "LONZINI"
+            "GUERCINI C.",
+            "LONZINI S."
           ],
           "aula": "B 105",
-          "is_lab": false,
-          "note": null
+          "is_lab": true,
+          "note": "20 alunni"
         }
       ]
     },
@@ -97,11 +96,11 @@
           "fine": "08:54",
           "materia": "AAIRC",
           "docenti": [
-            "SEPICACCHI"
+            "SEPICACCHI S."
           ],
           "aula": "B 180",
           "is_lab": false,
-          "note": null
+          "note": "20 alunni"
         },
         {
           "ora": 2,
@@ -109,11 +108,11 @@
           "fine": "09:48",
           "materia": "INFORMATICA",
           "docenti": [
-            "BATOCCHI"
+            "BATOCCHI M."
           ],
           "aula": "C 195",
           "is_lab": false,
-          "note": null
+          "note": "20 alunni"
         },
         {
           "ora": 3,
@@ -126,7 +125,7 @@
           ],
           "aula": "B 045",
           "is_lab": true,
-          "note": null
+          "note": "20 alunni"
         },
         {
           "ora": 4,
@@ -139,7 +138,7 @@
           ],
           "aula": "B 045",
           "is_lab": true,
-          "note": null
+          "note": "20 alunni"
         },
         {
           "ora": 5,
@@ -147,11 +146,11 @@
           "fine": "12:42",
           "materia": "ITALIANO",
           "docenti": [
-            "TOMASSONI"
+            "TOMASSONI V."
           ],
           "aula": "B 040",
           "is_lab": false,
-          "note": null
+          "note": "20 alunni"
         },
         {
           "ora": 6,
@@ -159,11 +158,11 @@
           "fine": "13:36",
           "materia": "MATEMATICA",
           "docenti": [
-            "POGGIONI"
+            "POGGIONI M."
           ],
           "aula": "C 195",
           "is_lab": false,
-          "note": null
+          "note": "20 alunni"
         },
         {
           "ora": 7,
@@ -175,9 +174,9 @@
             "GAGLIARDI M.",
             "PERICOLINI A."
           ],
-          "aula": "Lab. el. Tele",
+          "aula": "L 030",
           "is_lab": true,
-          "note": null
+          "note": "20 alunni"
         },
         {
           "ora": 8,
@@ -189,9 +188,9 @@
             "GAGLIARDI M.",
             "PERICOLINI A."
           ],
-          "aula": "Lab. el. Tele",
+          "aula": "L 030",
           "is_lab": true,
-          "note": null
+          "note": "20 alunni"
         }
       ]
     },
@@ -204,12 +203,12 @@
           "fine": "08:54",
           "materia": "ITALIANO",
           "docenti": [
-            "LONZINI",
-            "TOMASSONI"
+            "LONZINI S.",
+            "TOMASSONI V."
           ],
           "aula": "B 061",
           "is_lab": false,
-          "note": null
+          "note": "20 alunni"
         },
         {
           "ora": 2,
@@ -217,12 +216,12 @@
           "fine": "09:48",
           "materia": "INGLESE",
           "docenti": [
-            "GUERCINI",
-            "LONZINI"
+            "GUERCINI C.",
+            "LONZINI S."
           ],
           "aula": "B 061",
-          "is_lab": false,
-          "note": null
+          "is_lab": true,
+          "note": "20 alunni"
         },
         {
           "ora": 3,
@@ -230,11 +229,11 @@
           "fine": "10:48",
           "materia": "STORIA",
           "docenti": [
-            "CAVALLUCCI"
+            "CAVALLUCCI V."
           ],
           "aula": "B 061",
           "is_lab": false,
-          "note": null
+          "note": "20 alunni"
         },
         {
           "ora": 4,
@@ -242,23 +241,23 @@
           "fine": "11:42",
           "materia": "TPSIT",
           "docenti": [
-            "CIUCHETTI"
+            "CIUCHETTI M."
           ],
           "aula": "B 140",
           "is_lab": false,
-          "note": null
+          "note": "20 alunni"
         },
         {
           "ora": 5,
           "inizio": "11:52",
           "fine": "12:42",
-          "materia": "SISTEMI e RETI",
+          "materia": "SISTEMI E RETI",
           "docenti": [
-            "MANCINO"
+            "MANCINO R."
           ],
           "aula": "B 140",
           "is_lab": false,
-          "note": null
+          "note": "20 alunni"
         },
         {
           "ora": 6,
@@ -266,11 +265,11 @@
           "fine": "13:36",
           "materia": "TELECOMUNICAZIONI",
           "docenti": [
-            "PERICOLINI"
+            "PERICOLINI A."
           ],
           "aula": "B 140",
           "is_lab": false,
-          "note": null
+          "note": "20 alunni"
         }
       ]
     },
@@ -289,7 +288,7 @@
           ],
           "aula": "C 170",
           "is_lab": true,
-          "note": null
+          "note": "20 alunni"
         },
         {
           "ora": 2,
@@ -303,7 +302,7 @@
           ],
           "aula": "C 170",
           "is_lab": true,
-          "note": null
+          "note": "20 alunni"
         },
         {
           "ora": 3,
@@ -311,11 +310,11 @@
           "fine": "10:48",
           "materia": "STORIA",
           "docenti": [
-            "CAVALLUCCI"
+            "CAVALLUCCI V."
           ],
           "aula": "B 115",
           "is_lab": false,
-          "note": null
+          "note": "20 alunni"
         },
         {
           "ora": 4,
@@ -323,11 +322,11 @@
           "fine": "11:42",
           "materia": "MATEMATICA",
           "docenti": [
-            "POGGIONI"
+            "POGGIONI M."
           ],
           "aula": "C 230",
           "is_lab": false,
-          "note": null
+          "note": "20 alunni"
         },
         {
           "ora": 5,
@@ -335,25 +334,25 @@
           "fine": "12:42",
           "materia": "INGLESE",
           "docenti": [
-            "GUERCINI",
-            "LONZINI"
+            "GUERCINI C.",
+            "LONZINI S."
           ],
           "aula": "B 020",
-          "is_lab": false,
-          "note": null
+          "is_lab": true,
+          "note": "20 alunni"
         },
         {
           "ora": 6,
           "inizio": "12:46",
           "fine": "13:36",
-          "materia": "SISTEMI e RETI",
+          "materia": "SISTEMI E RETI",
           "docenti": [
-            "DI GRAZIA",
-            "MANCINO"
+            "DI GRAZIA N.",
+            "MANCINO R."
           ],
           "aula": "B 015",
           "is_lab": true,
-          "note": "Lab. Inf."
+          "note": "20 alunni"
         }
       ]
     },
@@ -366,11 +365,11 @@
           "fine": "08:54",
           "materia": "SCIENZE MOTORIE",
           "docenti": [
-            "PAPINI"
+            "PAPINI S."
           ],
           "aula": "Palestra",
           "is_lab": false,
-          "note": "Palestra OLMO"
+          "note": "20 alunni"
         },
         {
           "ora": 2,
@@ -378,11 +377,11 @@
           "fine": "09:48",
           "materia": "SCIENZE MOTORIE",
           "docenti": [
-            "PAPINI"
+            "PAPINI S."
           ],
           "aula": "Palestra",
           "is_lab": false,
-          "note": "Palestra OLMO"
+          "note": "20 alunni"
         },
         {
           "ora": 3,
@@ -390,12 +389,12 @@
           "fine": "10:48",
           "materia": "INFORMATICA",
           "docenti": [
-            "BATOCCHI",
-            "DI GRAZIA"
+            "BATOCCHI M.",
+            "DI GRAZIA N."
           ],
           "aula": "Olmo 303",
           "is_lab": true,
-          "note": null
+          "note": "20 alunni"
         },
         {
           "ora": 4,
@@ -403,12 +402,12 @@
           "fine": "11:42",
           "materia": "INFORMATICA",
           "docenti": [
-            "BATOCCHI",
-            "DI GRAZIA"
+            "BATOCCHI M.",
+            "DI GRAZIA N."
           ],
           "aula": "Olmo 303",
           "is_lab": true,
-          "note": null
+          "note": "20 alunni"
         },
         {
           "ora": 5,
@@ -416,12 +415,12 @@
           "fine": "12:42",
           "materia": "MATEMATICA",
           "docenti": [
-            "DI GRAZIA",
-            "POGGIONI"
+            "DI GRAZIA N.",
+            "POGGIONI M."
           ],
           "aula": "Olmo 303",
-          "is_lab": false,
-          "note": null
+          "is_lab": true,
+          "note": "20 alunni"
         },
         {
           "ora": 6,
@@ -429,27 +428,31 @@
           "fine": "13:36",
           "materia": "MATEMATICA",
           "docenti": [
-            "DI GRAZIA",
-            "POGGIONI"
+            "DI GRAZIA N.",
+            "POGGIONI M."
           ],
           "aula": "Olmo 303",
-          "is_lab": false,
-          "note": null
+          "is_lab": true,
+          "note": "20 alunni"
         }
       ]
+    },
+    {
+      "giorno": "Sabato",
+      "lezioni": []
     }
   ],
   "verification": {
     "verified": true,
     "scan_mode": "double",
-    "consensus": 0.72,
-    "status": "RECONCILED",
+    "consensus": 0.97,
+    "status": "CONFIRMED",
     "pass1_model": "gemini-3.5-flash-lite",
     "pass2_model": "gemini-3.5-flash-lite",
     "total_slots_checked": 32,
-    "matched_slots": 23,
-    "discrepancies_resolved": 9,
-    "verified_at": "2026-12-05T16:39:57+01:00",
-    "hash": "4fb9f6af9c4be3a0c885f167b35c0171"
+    "matched_slots": 31,
+    "discrepancies_resolved": 1,
+    "verified_at": "2026-12-12T23:14:13+01:00",
+    "hash": "4b2fb778d73fe4945f5838ce57d82c4d"
   }
 }
