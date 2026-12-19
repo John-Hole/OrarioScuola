@@ -1,7 +1,7 @@
 {
   "classe": "4 BINF",
   "stato_orario": "ORARIO IN VIGORE",
-  "data_decorrenza": "dal 14 DICEMBRE 2026",
+  "data_decorrenza": "dal 21 DICEMBRE 2026",
   "data_aggiornamento": "Index Education 2026",
   "classi_disponibili": null,
   "giorni": [
@@ -12,26 +12,27 @@
           "ora": 1,
           "inizio": "08:00",
           "fine": "08:54",
-          "materia": "SISTEMI e RETI LAB.",
+          "materia": "SISTEMI E RETI LAB.",
           "docenti": [
             "MANCINO R.",
             "RIGHI A."
           ],
           "aula": "B 010",
           "is_lab": true,
-          "note": "20 alunni"
+          "note": null
         },
         {
           "ora": 2,
           "inizio": "08:58",
           "fine": "09:48",
-          "materia": "INFORMATICA",
+          "materia": "SISTEMI E RETI LAB.",
           "docenti": [
-            "BATOCCHI M."
+            "MANCINO R.",
+            "RIGHI A."
           ],
-          "aula": "C 195",
-          "is_lab": false,
-          "note": "20 alunni"
+          "aula": "B 010",
+          "is_lab": true,
+          "note": null
         },
         {
           "ora": 3,
@@ -44,7 +45,7 @@
           ],
           "aula": "B 055",
           "is_lab": false,
-          "note": "20 alunni"
+          "note": null
         },
         {
           "ora": 4,
@@ -57,7 +58,7 @@
           ],
           "aula": "B 055",
           "is_lab": false,
-          "note": "20 alunni"
+          "note": null
         },
         {
           "ora": 5,
@@ -70,7 +71,7 @@
           ],
           "aula": "C 170",
           "is_lab": true,
-          "note": "20 alunni"
+          "note": null
         },
         {
           "ora": 6,
@@ -82,8 +83,8 @@
             "LONZINI S."
           ],
           "aula": "B 105",
-          "is_lab": true,
-          "note": "20 alunni"
+          "is_lab": false,
+          "note": null
         }
       ]
     },
@@ -100,7 +101,7 @@
           ],
           "aula": "B 180",
           "is_lab": false,
-          "note": "20 alunni"
+          "note": null
         },
         {
           "ora": 2,
@@ -112,7 +113,7 @@
           ],
           "aula": "C 195",
           "is_lab": false,
-          "note": "20 alunni"
+          "note": null
         },
         {
           "ora": 3,
@@ -125,7 +126,7 @@
           ],
           "aula": "B 045",
           "is_lab": true,
-          "note": "20 alunni"
+          "note": null
         },
         {
           "ora": 4,
@@ -138,7 +139,7 @@
           ],
           "aula": "B 045",
           "is_lab": true,
-          "note": "20 alunni"
+          "note": null
         },
         {
           "ora": 5,
@@ -150,7 +151,7 @@
           ],
           "aula": "B 040",
           "is_lab": false,
-          "note": "20 alunni"
+          "note": null
         },
         {
           "ora": 6,
@@ -162,7 +163,7 @@
           ],
           "aula": "C 195",
           "is_lab": false,
-          "note": "20 alunni"
+          "note": null
         },
         {
           "ora": 7,
@@ -174,7 +175,7 @@
             "GAGLIARDI M.",
             "PERICOLINI A."
           ],
-          "aula": "L 030",
+          "aula": "Lab. el. Tele",
           "is_lab": true,
           "note": "20 alunni"
         },
@@ -188,7 +189,7 @@
             "GAGLIARDI M.",
             "PERICOLINI A."
           ],
-          "aula": "L 030",
+          "aula": "Lab. el. Tele",
           "is_lab": true,
           "note": "20 alunni"
         }
@@ -208,7 +209,7 @@
           ],
           "aula": "B 061",
           "is_lab": false,
-          "note": "20 alunni"
+          "note": null
         },
         {
           "ora": 2,
@@ -220,8 +221,8 @@
             "LONZINI S."
           ],
           "aula": "B 061",
-          "is_lab": true,
-          "note": "20 alunni"
+          "is_lab": false,
+          "note": null
         },
         {
           "ora": 3,
@@ -233,7 +234,7 @@
           ],
           "aula": "B 061",
           "is_lab": false,
-          "note": "20 alunni"
+          "note": null
         },
         {
           "ora": 4,
@@ -245,7 +246,7 @@
           ],
           "aula": "B 140",
           "is_lab": false,
-          "note": "20 alunni"
+          "note": null
         },
         {
           "ora": 5,
@@ -257,7 +258,7 @@
           ],
           "aula": "B 140",
           "is_lab": false,
-          "note": "20 alunni"
+          "note": null
         },
         {
           "ora": 6,
@@ -269,7 +270,7 @@
           ],
           "aula": "B 140",
           "is_lab": false,
-          "note": "20 alunni"
+          "note": null
         }
       ]
     },
@@ -314,7 +315,7 @@
           ],
           "aula": "B 115",
           "is_lab": false,
-          "note": "20 alunni"
+          "note": null
         },
         {
           "ora": 4,
@@ -326,7 +327,7 @@
           ],
           "aula": "C 230",
           "is_lab": false,
-          "note": "20 alunni"
+          "note": null
         },
         {
           "ora": 5,
@@ -338,8 +339,8 @@
             "LONZINI S."
           ],
           "aula": "B 020",
-          "is_lab": true,
-          "note": "20 alunni"
+          "is_lab": false,
+          "note": null
         },
         {
           "ora": 6,
@@ -352,7 +353,7 @@
           ],
           "aula": "B 015",
           "is_lab": true,
-          "note": "20 alunni"
+          "note": null
         }
       ]
     },
@@ -369,7 +370,7 @@
           ],
           "aula": "Palestra",
           "is_lab": false,
-          "note": "20 alunni"
+          "note": null
         },
         {
           "ora": 2,
@@ -381,7 +382,7 @@
           ],
           "aula": "Palestra",
           "is_lab": false,
-          "note": "20 alunni"
+          "note": null
         },
         {
           "ora": 3,
@@ -393,8 +394,8 @@
             "DI GRAZIA N."
           ],
           "aula": "Olmo 303",
-          "is_lab": true,
-          "note": "20 alunni"
+          "is_lab": false,
+          "note": null
         },
         {
           "ora": 4,
@@ -406,8 +407,8 @@
             "DI GRAZIA N."
           ],
           "aula": "Olmo 303",
-          "is_lab": true,
-          "note": "20 alunni"
+          "is_lab": false,
+          "note": null
         },
         {
           "ora": 5,
@@ -419,8 +420,8 @@
             "POGGIONI M."
           ],
           "aula": "Olmo 303",
-          "is_lab": true,
-          "note": "20 alunni"
+          "is_lab": false,
+          "note": null
         },
         {
           "ora": 6,
@@ -432,27 +433,23 @@
             "POGGIONI M."
           ],
           "aula": "Olmo 303",
-          "is_lab": true,
-          "note": "20 alunni"
+          "is_lab": false,
+          "note": null
         }
       ]
-    },
-    {
-      "giorno": "Sabato",
-      "lezioni": []
     }
   ],
   "verification": {
     "verified": true,
     "scan_mode": "double",
-    "consensus": 0.97,
-    "status": "CONFIRMED",
+    "consensus": 0.94,
+    "status": "RECONCILED",
     "pass1_model": "gemini-3.5-flash-lite",
     "pass2_model": "gemini-3.5-flash-lite",
     "total_slots_checked": 32,
-    "matched_slots": 31,
-    "discrepancies_resolved": 1,
-    "verified_at": "2026-12-12T23:14:13+01:00",
-    "hash": "4b2fb778d73fe4945f5838ce57d82c4d"
+    "matched_slots": 30,
+    "discrepancies_resolved": 2,
+    "verified_at": "2026-12-19T13:12:32+01:00",
+    "hash": "92c422e8b78fe6a75188fbc867a3b2e6"
   }
 }
